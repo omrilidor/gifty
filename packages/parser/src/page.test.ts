@@ -70,6 +70,8 @@ describe('parseGiftPage', () => {
       status: 'SUCCESS',
       response: {
         balance: null,
+        chargeAmount: '₪55',
+        fullDescription: '<ul><li>&nbsp;יש לבחור ספר עד 99 ש&quot;ח&nbsp;</li><li>מימוש של שובר אחד בעסקה</li></ul>',
         currency: { cc: 'ILS', symbol: '₪' },
         customerSupport: { phoneNumber: null },
         cvv: '321',
@@ -92,10 +94,18 @@ describe('parseGiftPage', () => {
       brand: 'צומת ספרים',
       code: '9900112233445',
       pin: '321',
+      // A product voucher still gets a money value: what it's worth at the store, not what was paid.
+      amount: 99,
       currency: 'ILS',
       expiresOn: '2028-04-30',
       redeemUrl: 'https://giftcard.gogift.co.il/fakeToken',
     });
+  });
+
+  it('falls back to the price paid when nothing says what a voucher is worth', () => {
+    const api = JSON.stringify({ response: { balance: null, chargeAmount: '₪70', supplierName: 'Zara', description: 'Gift voucher' } });
+    const r = parseGiftPage({ url: 'https://gifts.example.com/v/2', json: [api] }, { now });
+    expect(r.fields).toMatchObject({ brand: 'Zara', amount: 70 });
   });
 
   it('gives the same fingerprint for the same link and reports an empty page as not found', () => {
