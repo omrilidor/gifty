@@ -172,9 +172,9 @@ firebase-adminsdk*.json
 keystore.properties
 credentials.json
 # Local data exports, backups and test dumps of real gift cards
-data/
-exports/
-backups/
+/data/
+/exports/
+/backups/
 *.db
 *.sqlite
 # Real gift card emails/SMS used for local parser testing

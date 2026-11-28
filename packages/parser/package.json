@@ -1,0 +1,19 @@
+{
+  "name": "@gifty/parser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Extracts gift card details from email and SMS text",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@gifty/core": "*"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Gifty data layout
+//   households/{householdId}                 { members: [uid, uid], createdBy, createdAt }
+//   households/{householdId}/cards/{cardId}  GiftCard (see packages/core/src/model.ts)
+//   invites/{code}                           { householdId, createdBy, expiresAt }
+//
+// Only household members can see or change its cards. No email addresses or other personal
+// data live in this file (the repo is public). The Gmail Apps Script writes with IAM
+// credentials, which bypass these rules by design.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(householdId) {
+      return signedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.members;
+    }
+
+    match /households/{householdId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+
+      // Start a household with just yourself in it.
+      allow create: if signedIn()
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid;
+
+      // Join with a valid invite: add exactly yourself, max two members.
+      allow update: if signedIn()
+        && !(request.auth.uid in resource.data.members)
+        && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+        && request.resource.data.members.size() <= 2
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'joinCode'])
+        && validInvite(request.resource.data.joinCode, householdId);
+
+      allow delete: if false;
+
+      function validInvite(code, householdId) {
+        let invite = get(/databases/$(database)/documents/invites/$(code)).data;
+        return invite.householdId == householdId && invite.expiresAt > request.time;
+      }
+
+      match /cards/{cardId} {
+        allow read, delete: if isMember(householdId);
+        allow create, update: if isMember(householdId) && validCard(request.resource.data);
+      }
+    }
+
+    // Invite codes: anyone signed in may fetch a code they know (the code is the secret),
+    // nobody may list them. Only a member creates one for their household.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isMember(request.resource.data.householdId)
+        && request.resource.data.createdBy == request.auth.uid
+        && code.size() >= 8;
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+    }
+
+    function validCard(c) {
+      return c.brand is string && c.brand.size() > 0 && c.brand.size() <= 100
+        && c.currency is string && c.currency.size() == 3
+        && c.status in ['active', 'used', 'archived']
+        && c.source in ['manual', 'sms', 'gmail', 'scan', 'share']
+        && c.barcodeFormat in ['none', 'qrcode', 'code128', 'ean13']
+        && c.usage is list && c.usage.size() <= 500
+        && (!('code' in c) || (c.code is string && c.code.size() <= 200))
+        && (!('places' in c) || (c.places is list && c.places.size() <= 200))
+        && (!('amountInitial' in c) || (c.amountInitial is number && c.amountInitial > 0));
+    }
+  }
+}

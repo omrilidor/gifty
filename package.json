@@ -1,0 +1,17 @@
+{
+  "name": "gifty",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm run start -w mobile",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {},
+  "overrides": {
+    "react": "19.3.0"
+  }
+}
