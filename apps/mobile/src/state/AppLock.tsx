@@ -20,19 +20,20 @@ const AppLockContext = createContext<AppLockApi | null>(null);
 
 type Outcome = 'ok' | 'failed' | 'unavailable';
 
+/**
+ * Asks for whatever unlocks this phone: fingerprint/face if set up, otherwise (or on request)
+ * the phone's own PIN, pattern or password. Android picks the right screen.
+ */
 async function authenticate(): Promise<Outcome> {
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage: t('lockPrompt'),
-    cancelLabel: t('cancel'),
-    // Let the phone's PIN / pattern work too, for when the finger isn't read.
+    // Allow the screen-lock PIN / pattern / password, not only biometrics.
     disableDeviceFallback: false,
   });
   if (result.success) return 'ok';
-  // No biometrics or screen lock on the phone: there's nothing to check against.
-  if (result.error === 'not_enrolled' || result.error === 'passcode_not_set' || result.error === 'not_available') {
-    return 'unavailable';
-  }
-  return 'failed';
+  // Only let someone in without a check if the phone truly has no screen lock.
+  // Any other error (cancel, lockout, "not available" on a protected phone) keeps the app locked.
+  return (await isLockAvailable()) ? 'failed' : 'unavailable';
 }
 
 async function isLockAvailable(): Promise<boolean> {

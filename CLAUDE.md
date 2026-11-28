@@ -52,7 +52,7 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
   full-screen register view at max brightness, redeem link, partial usage + history, used/archive,
   edit/delete); add by hand or by pasting a message (parser); local expiry reminders 30/7/1 days;
   Hebrew/English UI; Firestore rules; 22 unit tests.
-- Branch `feature/app-lock` (on top of phase-1, pushed): fingerprint/PIN lock on start and after
+- Branch `feature/app-lock` (on top of phase-1, pushed): lock using the phone's own unlock method (fingerprint, PIN or pattern) on start and after
   60 s in background (`src/state/AppLock.tsx`, timing in `packages/core/src/lock.ts`), Settings
   screen with an on/off switch (turning it off needs auth). On by default.
 - Not yet verified on a real phone/emulator. `expo lint` not set up yet.
