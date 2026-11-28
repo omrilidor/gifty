@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { matchesSearch, visibleCards, type CardFilter } from '@gifty/core';
+import { vendorAliases, vendorByName } from '@gifty/parser';
 import { CardRow } from '../components/CardRow';
 import { Chip, Input } from '../components/ui';
 import { t, type StringKey } from '../lib/i18n';
@@ -24,10 +25,12 @@ export default function WalletScreen() {
   const [query, setQuery] = useState('');
   // "Today" is computed per render so the list stays right after midnight.
   const today = new Date();
-  const list = useMemo(
-    () => visibleCards(cards, filter, today).filter((card) => matchesSearch(card, query)),
-    [cards, filter, query, today.toDateString()],
-  );
+  const list = useMemo(() => {
+    // "fox" also finds a card saved as "פוקס", and the other way round.
+    const vendor = query.trim() ? vendorByName(query.trim()) : undefined;
+    const terms = vendor ? [query, ...vendorAliases(vendor)] : [query];
+    return visibleCards(cards, filter, today).filter((card) => terms.some((q) => matchesSearch(card, q)));
+  }, [cards, filter, query, today.toDateString()]);
 
   return (
     <View style={{ flex: 1 }}>

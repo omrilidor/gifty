@@ -88,6 +88,24 @@ describe('Hebrew free text', () => {
     expect(r.fields.code).toBe('9988-7766');
   });
 
+  it('keeps store names in Hebrew for a Hebrew app and finds several stores', () => {
+    const r = parseGiftMessage('300 שקלים בסופר פארם ופוקס ללא תוקף', { now, lang: 'he' });
+    expect(r.fields).toMatchObject({ brand: 'סופר-פארם', places: ['פוקס'], amount: 300, currency: 'ILS' });
+    expect(r.fields.expiresOn).toBeUndefined();
+  });
+
+  it('prefers a known chain when several phrases could name the store', () => {
+    const r = parseGiftMessage('שובר לספר מתנה ברשת צומת ספרים', { now, lang: 'he' });
+    expect(r.fields.brand).toBe('צומת ספרים');
+  });
+
+  it('reads the "ניתן להנות עד" expiry wording', () => {
+    expect(parseGiftMessage('השובר שלך ב פוקס. ניתן להנות עד 01.02.2028', { now }).fields).toMatchObject({
+      brand: 'Fox',
+      expiresOn: '2028-02-01',
+    });
+  });
+
   it('does not see "ace" inside other words', () => {
     expect(parseGiftMessage('Gift card for a place you love, code 12345678', { now }).fields.brand).not.toBe('ACE');
   });

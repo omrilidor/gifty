@@ -1,6 +1,6 @@
 import { fingerprint, toISODate } from '@gifty/core';
 import { extractDates, parseGiftMessage, type ParsedFields, type ParseResult } from './parse';
-import { findVendors, vendorByName } from './vendors';
+import { displayName, findVendors, vendorByName, type Lang } from './vendors';
 
 /** What the app's hidden browser collects from a gift card page. */
 export interface PageSnapshot {
@@ -17,10 +17,10 @@ export interface PageSnapshot {
 // Keys in embedded JSON that usually hold each field (compared lower-case, without _ and -).
 const KEY_EXPIRY = /^(expir\w*|validuntil|validto|validthru|validity\w*|enddate|expdate|duedate|tokef)$/;
 const KEY_AMOUNT = /^(amount|balance|sum|facevalue|cardvalue|voucheramount|voucherbalance|giftamount|remainingbalance|currentbalance)$/;
-const KEY_CODE = /^(code|vouchercode|voucherno|vouchernumber|cardnumber|cardno|giftcode|couponcode|redeemcode|redemptioncode|barcode|barcodevalue|coupon)$/;
+const KEY_CODE = /^(code|vouchercode|voucherno|vouchernumber|cardnumber|cardno|giftcode|couponcode|redeemcode|redemptioncode|barcode|barcodevalue|coupon|serialnumber|serialno|serial)$/;
 const KEY_PIN = /^(pin|pincode|cvv|securitycode)$/;
 const KEY_BRAND = /^(brand|brandname|supplier|suppliername|storename|businessname|merchant|merchantname|vendorname|shopname)$/;
-const KEY_CURRENCY = /^(currency|currencycode)$/;
+const KEY_CURRENCY = /^(currency|currencycode|cc|iso)$/;
 
 interface JsonFields {
   expiresOn?: string;
@@ -90,13 +90,14 @@ function searchJson(blobs: string[]): JsonFields {
  * Turns what the hidden browser saw on a gift card page into card fields.
  * Structured data in the page wins over guesses from its text; the page URL is the redeem link.
  */
-export function parseGiftPage(page: PageSnapshot, now: Date = new Date()): ParseResult {
+export function parseGiftPage(page: PageSnapshot, options: { now?: Date; lang?: Lang } = {}): ParseResult {
+  const { now = new Date(), lang = 'en' } = options;
   const meta = page.meta ?? {};
   const headline = [page.title, meta['og:title'], meta['og:description'], meta['description'], meta['twitter:title']]
     .filter((s): s is string => !!s)
     .join('\n');
   const text = [headline, page.text ?? ''].join('\n');
-  const fromText = parseGiftMessage(text, { source: 'share', now });
+  const fromText = parseGiftMessage(text, { source: 'share', now, lang });
   const fromJson = searchJson(page.json ?? []);
 
   const fields: ParsedFields = { ...fromText.fields, redeemUrl: page.url };
@@ -107,13 +108,13 @@ export function parseGiftPage(page: PageSnapshot, now: Date = new Date()): Parse
   if (fromJson.pin) fields.pin = fromJson.pin;
   if (fromJson.brand) {
     const v = vendorByName(fromJson.brand);
-    if (v?.issuer) fields.issuer ??= v.name;
-    else fields.brand = v?.name ?? fromJson.brand;
+    if (v?.issuer) fields.issuer ??= displayName(v, lang);
+    else fields.brand = v ? displayName(v, lang) : fromJson.brand;
   }
   // The site itself tells us the issuer (buyme.co.il → BuyMe).
   const site = findVendors('', [page.url])[0]?.vendor;
-  if (site?.issuer) fields.issuer = site.name;
-  else if (site && !fields.brand) fields.brand = site.name;
+  if (site?.issuer) fields.issuer = displayName(site, lang);
+  else if (site && !fields.brand) fields.brand = displayName(site, lang);
   if (fields.brand && fields.brand === fields.issuer) delete fields.brand;
 
   const found = ['code', 'amount', 'expiresOn', 'brand'].filter((k) => fields[k as keyof ParsedFields] !== undefined);

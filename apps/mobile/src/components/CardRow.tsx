@@ -31,12 +31,13 @@ export function CardRow({ card, today, onPress }: { card: GiftCard; today: Date;
         <Text style={[styles.avatarText, { color: c.primary }]}>{initials(card.brand)}</Text>
       </View>
       <View style={{ flex: 1 }}>
+        {/* All the places it works at are equal, so they share the title line. */}
         <Text style={[styles.brand, { color: c.text }]} numberOfLines={1}>
-          {card.brand}
+          {[card.brand, ...(card.places ?? [])].join(', ')}
         </Text>
-        {card.issuer || card.places?.length ? (
+        {card.issuer ? (
           <Text style={{ color: c.textMuted, fontSize: 13 }} numberOfLines={1}>
-            {[card.issuer, card.places?.join(', ')].filter(Boolean).join(' · ')}
+            {card.issuer}
           </Text>
         ) : null}
         <View style={[styles.expiryPill, { backgroundColor: urgent ? c.warnBg : 'transparent' }]}>

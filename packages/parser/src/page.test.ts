@@ -12,7 +12,7 @@ describe('parseGiftPage', () => {
         title: 'קיבלת מתנה!',
         text: 'דנה שלחה לך כרטיס מתנה לפוקס הום\nסכום: 250 ₪\nבתוקף עד 01/06/2028\nקוד שובר: 4455-6677-8899',
       },
-      now,
+      { now },
     );
     expect(r.isGiftCard).toBe(true);
     expect(r.fields).toMatchObject({
@@ -42,7 +42,7 @@ describe('parseGiftPage', () => {
     });
     const r = parseGiftPage(
       { url: 'https://gifts.example.com/v/1', text: 'Loading…', json: ['not json {', state] },
-      now,
+      { now },
     );
     expect(r.fields).toMatchObject({
       code: 'ZX81-0042',
@@ -59,14 +59,48 @@ describe('parseGiftPage', () => {
         url: 'https://shop.example.com/egift/9',
         meta: { 'og:title': 'Gift card for Zara', 'og:description': 'Worth $75, valid until 31/12/2027' },
       },
-      now,
+      { now },
     );
     expect(r.fields).toMatchObject({ brand: 'Zara', amount: 75, currency: 'USD', expiresOn: '2027-12-31' });
   });
 
+  it('reads a gift page whose details arrive from its API (GoGift-style), in Hebrew', () => {
+    // Shape modelled on a real response; every value here is invented.
+    const api = JSON.stringify({
+      status: 'SUCCESS',
+      response: {
+        balance: null,
+        currency: { cc: 'ILS', symbol: '₪' },
+        customerSupport: { phoneNumber: null },
+        cvv: '321',
+        description: 'שובר לספר מתנה ברשת צומת ספרים',
+        serialNumber: '9900112233445',
+        supplierName: 'צומת ספרים',
+        title: 'שובר לספר מתנה ברשת צומת ספרים',
+        type: 'product',
+        validUntil: '30.04.2028',
+      },
+    });
+    const r = parseGiftPage(
+      // The page itself hides the code behind "tap to reveal", so the text has no code.
+      { url: 'https://giftcard.gogift.co.il/fakeToken', title: 'Go Gift', text: 'השובר שלך ב צומת ספרים\nלחצו לפתיחה', json: [api] },
+      { now, lang: 'he' },
+    );
+    expect(r.isGiftCard).toBe(true);
+    expect(r.fields).toMatchObject({
+      issuer: 'GoGift',
+      brand: 'צומת ספרים',
+      code: '9900112233445',
+      pin: '321',
+      currency: 'ILS',
+      expiresOn: '2028-04-30',
+      redeemUrl: 'https://giftcard.gogift.co.il/fakeToken',
+    });
+  });
+
   it('gives the same fingerprint for the same link and reports an empty page as not found', () => {
-    const a = parseGiftPage({ url: 'https://x.example/g/1', text: '' }, now);
-    const b = parseGiftPage({ url: 'https://x.example/g/1', text: 'other text' }, now);
+    const a = parseGiftPage({ url: 'https://x.example/g/1', text: '' }, { now });
+    const b = parseGiftPage({ url: 'https://x.example/g/1', text: 'other text' }, { now });
     expect(a.sourceHash).toBe(b.sourceHash);
     expect(a.isGiftCard).toBe(false);
   });

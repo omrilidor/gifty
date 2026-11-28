@@ -43,6 +43,17 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 - **Root `.gitignore` private-data rules must be anchored** (`/data/`, not `data/`) — the bare rule
   once silently ignored `apps/mobile/src/data` and the repository files never got committed.
   Run `git status` after adding a new folder.
+- **Gift link pages:** many are SPA shells that answer HTTP 404 and build the page with JS, and
+  hide the code behind "tap to reveal". `LinkReader` therefore ignores HTTP errors and hooks
+  fetch/XHR (before-content script) to keep JSON responses. GoGift (`api.gogift.co.il/api/gift-card/<token>`):
+  code = `serialNumber`, PIN = `cvv`, store = `supplierName`, expiry `validUntil` as `DD.MM.YYYY`.
+  Email links are often Mailjet trackers (`*.mjt.lu/lnk/...`); the WebView follows the redirect.
+- Code inside a JS template string (the WebView scripts) loses single backslashes: write `\\s` (or
+  `[\\s]`) in the TS source, and check the evaluated script with `new Function()`.
+- Editing files from Bash heredocs + Python on this PC collapses `\\` to `\`; use the Edit tool for
+  anything containing backslashes.
+- Known store names are shown in the app's language (`displayName(vendor, lang)`); pass `lang` to
+  `parseGiftMessage` / `parseGiftPage`.
 - Storage goes through `CardRepository` (`apps/mobile/src/data`). Phase 1 = `LocalCardRepository`
   (expo-sqlite kv-store). Firestore will be another implementation; screens shouldn't change.
 

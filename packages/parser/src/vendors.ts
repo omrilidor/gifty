@@ -6,25 +6,28 @@
 export interface Vendor {
   /** Display name stored on the card. */
   name: string;
+  /** Hebrew display name; defaults to the first Hebrew entry in `names`. */
+  he?: string;
   /** True for multi-store vouchers (BuyMe, Max…), false for a single store's own card. */
   issuer: boolean;
   names: string[];
   domains: string[];
 }
 
-const brand = (name: string, names: string[], domains: string[] = []): Vendor => ({ name, issuer: false, names, domains });
-const issuer = (name: string, names: string[], domains: string[] = []): Vendor => ({ name, issuer: true, names, domains });
+const brand = (name: string, names: string[], domains: string[] = [], he?: string): Vendor => ({ name, he, issuer: false, names, domains });
+const issuer = (name: string, names: string[], domains: string[] = [], he?: string): Vendor => ({ name, he, issuer: true, names, domains });
 
 export const VENDORS: Vendor[] = [
   // Multi-store vouchers
-  issuer('BuyMe', ['buyme', 'buy me', 'ביימי', 'ביי מי'], ['buyme.co.il']),
+  issuer('BuyMe', ['buyme', 'buy me', 'ביימי', 'ביי מי'], ['buyme.co.il'], 'BuyMe'),
+  issuer('GoGift', ['gogift', 'go gift', 'גו גיפט'], ['gogift.co.il'], 'GoGift'),
   issuer('Max', ['max gift', 'מקס גיפט', 'כרטיס מתנה של מקס', 'max it'], ['max.co.il']),
   issuer('Tav Hazahav', ['tav hazahav', 'תו הזהב'], ['tavhazahav.co.il']),
   issuer('Tav Plus', ['tav plus', 'תו פלוס'], ['tavplus.co.il']),
   issuer('DreamCard', ['dreamcard', 'dream card', 'דרים קארד', 'דרים כארד'], ['dreamcard.co.il']),
   issuer('Nofshonit', ['nofshonit', 'נופשונית'], ['nofshonit.co.il']),
   issuer('Isracard', ['isracard', 'ישראכרט'], ['isracard.co.il']),
-  issuer('Hever', ['hever', 'מועדון חבר'], ['hvr.co.il']),
+  issuer('Hever', ['hever', 'מועדון חבר'], ['hvr.co.il'], 'חבר'),
   issuer('Cibus', ['cibus', 'סיבוס'], ['cibus.co.il', 'mysodexo.co.il']),
   issuer('10bis', ['10bis', 'תן ביס'], ['10bis.co.il']),
   // Single chains
@@ -41,7 +44,7 @@ export const VENDORS: Vendor[] = [
   brand('Golf', ['golf', 'גולף'], ['golf-il.co.il']),
   brand('Renuar', ['renuar', 'רנואר'], ['renuar.co.il']),
   brand('Zara', ['zara', 'זארה'], ['zara.com']),
-  brand('H&M', ['h&m', 'אייץ אנד אם', 'אייץ׳ אנד אם'], ['hm.com']),
+  brand('H&M', ['h&m', 'אייץ אנד אם', 'אייץ׳ אנד אם'], ['hm.com'], 'H&M'),
   brand('Terminal X', ['terminal x', 'terminalx', 'טרמינל איקס', 'טרמינל x'], ['terminalx.com']),
   brand('Adika', ['adika', 'עדיקה'], ['adikastyle.com']),
   brand('American Eagle', ['american eagle', 'אמריקן איגל'], ['ae.co.il']),
@@ -50,7 +53,7 @@ export const VENDORS: Vendor[] = [
   brand('ACE', ['ace', 'אייס'], ['ace.co.il']),
   brand('Home Center', ['home center', 'הום סנטר'], ['homecenter.co.il']),
   brand('IKEA', ['ikea', 'איקאה'], ['ikea.co.il', 'ikea.com']),
-  brand('KSP', ['ksp', 'קיי אס פי'], ['ksp.co.il']),
+  brand('KSP', ['ksp', 'קיי אס פי'], ['ksp.co.il'], 'KSP'),
   brand('Ivory', ['ivory', 'אייבורי'], ['ivory.co.il']),
   brand('Bug', ['באג'], ['bug.co.il']),
   brand('Steimatzky', ['steimatzky', 'סטימצקי'], ['steimatzky.co.il']),
@@ -74,6 +77,19 @@ function namePattern(name: string): RegExp {
     patternCache.set(name, re);
   }
   return re;
+}
+
+export type Lang = 'he' | 'en';
+
+/** The name to show for a vendor in the app's language. */
+export function displayName(v: Vendor, lang: Lang = 'en'): string {
+  if (lang !== 'he') return v.name;
+  return v.he ?? v.names.find((n) => /[֐-׿]/.test(n)) ?? v.name;
+}
+
+/** Every way a vendor is written (English, Hebrew, aliases), for search. */
+export function vendorAliases(v: Vendor): string[] {
+  return [v.name, displayName(v, 'he'), ...v.names];
 }
 
 export interface VendorHit {

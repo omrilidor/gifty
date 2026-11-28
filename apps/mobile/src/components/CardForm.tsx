@@ -15,7 +15,7 @@ import {
 } from '@gifty/core';
 import { extractUrls, parseGiftMessage, parseGiftPage, type PageSnapshot, type ParsedFields } from '@gifty/parser';
 import { formatDate } from '../lib/format';
-import { t, type StringKey } from '../lib/i18n';
+import { lang, t, type StringKey } from '../lib/i18n';
 import { space, useTheme } from '../lib/theme';
 import { LinkReader } from './LinkReader';
 import { Button, Card, Chip, Field, Input } from './ui';
@@ -104,7 +104,7 @@ export function CardForm({
   }
 
   function applyMessage(text: string) {
-    const result = parseGiftMessage(text, { source: 'share' });
+    const result = parseGiftMessage(text, { source: 'share', lang });
     const f = result.fields;
     const url = f.redeemUrl ?? extractUrls(text)[0];
     if (Object.keys(f).length) {
@@ -125,7 +125,7 @@ export function CardForm({
 
   function onPageRead(page: PageSnapshot | null) {
     setReadingUrl(null);
-    const result = page ? parseGiftPage(page) : null;
+    const result = page ? parseGiftPage(page, { lang }) : null;
     if (!result?.isGiftCard) {
       setPasteNote(t('linkFailed'));
       return;

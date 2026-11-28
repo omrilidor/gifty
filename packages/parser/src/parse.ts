@@ -1,5 +1,5 @@
 import { fingerprint, makeDate, toISODate, type CardSource } from '@gifty/core';
-import { findVendors, vendorByName } from './vendors';
+import { displayName, findVendors, vendorByName, type Lang } from './vendors';
 
 export interface ParsedFields {
   brand?: string;
@@ -32,6 +32,8 @@ export interface ParseOptions {
   sender?: string;
   /** Used to resolve 2-digit years and to prefer future dates. Defaults to now. */
   now?: Date;
+  /** Language for known store names ("סופר-פארם" vs "Super-Pharm"). Defaults to English. */
+  lang?: Lang;
 }
 
 // ---------- keyword tables (lower-case; Hebrew has no case) ----------
@@ -46,7 +48,8 @@ const EXPIRY_LABELS = [
   'valid until', 'valid thru', 'valid through', 'valid till', 'expires on', 'expires', 'expiry date',
   'expiration date', 'expiry', 'exp.', 'exp:', 'use by',
   'בתוקף עד', 'בתוקף לגבי', 'תוקף עד', 'תוקף:', 'תוקף השובר', 'תוקף הכרטיס', 'תאריך תפוגה', 'תאריך תוקף',
-  'ניתן לממש עד', 'ניתן להשתמש עד', 'למימוש עד', 'עד לתאריך', 'עד תאריך', 'פג תוקף', 'יפוג', 'תוקף',
+  'ניתן לממש עד', 'ניתן להשתמש עד', 'ניתן להנות עד', 'ניתן ליהנות עד', 'להנות עד', 'ליהנות עד',
+  'תוקף למימוש השובר', 'תוקף למימוש', 'למימוש עד', 'עד לתאריך', 'עד תאריך', 'פג תוקף', 'יפוג', 'תוקף',
 ];
 
 const CODE_LABELS = [
@@ -251,17 +254,21 @@ function extractPin(text: string, lower: string): string | undefined {
 /** Words that end a store name: "לפוקס בסך 200", "for Fox valid until". */
 const NAME_STOP = new Set([
   'בסך', 'על', 'סך', 'בשווי', 'שווי', 'עד', 'בתוקף', 'תוקף', 'קוד', 'מספר', 'מאת', 'ממני', 'שנטען', 'נטען',
-  'שקיבלת', 'קיבלת', 'ש"ח', 'ש״ח', 'שח', 'בלבד', 'ניתן', 'למימוש', 'לשימוש', 'וניתן', 'הכרטיס', 'השובר',
+  'שקיבלת', 'קיבלת', 'מתנה', 'ברשת', 'בסניפי', 'ללא', 'בלי', 'ש"ח', 'ש״ח', 'שח', 'בלבד', 'ניתן', 'למימוש', 'לשימוש', 'וניתן', 'הכרטיס', 'השובר',
   'worth', 'valid', 'code', 'from', 'with', 'of', 'expires', 'until', 'is', 'and', 'the', 'pin',
 ]);
 /** Phrases that are not a store: "לשימוש באתר", "תו קנייה לכל הרשתות". */
 const NOT_A_NAME = /^(?:ה?אתר|ה?אפליקציה|כל|ה?רשת|ה?רשתות|ה?חנות|ה?חנויות|ה?קופה|שימוש|מימוש|קנייה|רכישה|מתנה|you|your|use|online|store|stores)$/i;
 
 const SINGLE_CUES = [
+  // "השובר שלך בצומת ספרים" (how gift pages label the store)
+  String.raw`(?:השובר|הכרטיס|המתנה|הזיכוי)\s+(?:שלך|שלכם|שלכן)\s+ב[-־]?\s*`,
   String.raw`(?:כרטיס\s+מתנה|כרטיס\s+שי|שובר\s+מתנה|שובר|תו\s+קנייה|תו\s+שי|גיפט\s*קארד)\s+(?:ל|של|ב)[-־]?`,
   String.raw`(?:לשימוש|למימוש|לממש|להשתמש|לרכישה|לרכישות|תקף|תקפה|ניתן\s+לממש|ניתן\s+להשתמש)\s+ב(?:רשת|חנות|סניפי)?\s*[-־]?`,
   String.raw`(?:valid|redeemable|usable|to\s+use|use\s+it)\s+at\s+`,
   String.raw`(?:gift\s+card|voucher|e-?gift)\s+(?:for|to|at)\s+`,
+  // "שובר לספר מתנה ברשת צומת ספרים"
+  String.raw`(?<![֐-׿])ברשת\s+`,
 ];
 /** "ניתן לממש ברשתות: פוקס, קסטרו וגולף" → a list of places. */
 const LIST_CUE = String.raw`(?:ברשתות|בחנויות|בבתי\s+העסק|ברשתות\s+הבאות|בחנויות\s+הבאות|valid\s+at\s+the\s+following\s+stores|participating\s+stores)\s*[:：]?\s*`;
@@ -279,32 +286,37 @@ function cleanName(raw: string): string | undefined {
   return name;
 }
 
-function canonical(name: string): string {
-  return vendorByName(name)?.name ?? name;
+function canonical(name: string, lang: Lang): string {
+  const v = vendorByName(name);
+  return v ? displayName(v, lang) : name;
 }
 
-function extractPlaces(text: string): { brand?: string; places: string[] } {
+function extractPlaces(text: string, lang: Lang): { brand?: string; places: string[] } {
   const list = new RegExp(`${LIST_CUE}([^\\n.!?]{2,200})`, 'i').exec(text);
   if (list) {
     const parts = list[1]
       .split(/\s*(?:,|،|\/|\s+and\s+|\s+ו(?=[֐-׿]{2}))\s*/i)
       .map((p) => cleanName(p))
       .filter((p): p is string => !!p)
-      .map(canonical);
+      .map((p) => canonical(p, lang));
     if (parts.length) return { brand: parts[0], places: parts.slice(1) };
   }
+  // Several phrases may name a store; a known chain beats a guess.
+  const names: string[] = [];
   for (const cue of SINGLE_CUES) {
     const m = new RegExp(`${cue}([^\\n]{2,60})`, 'i').exec(text);
     const name = m && cleanName(m[1]);
-    if (name) return { brand: canonical(name), places: [] };
+    if (name) names.push(name);
   }
-  return { places: [] };
+  const best = names.find((n) => vendorByName(n)) ?? names[0];
+  return best ? { brand: canonical(best, lang), places: [] } : { places: [] };
 }
 
 // ---------- main entry ----------
 
 export function parseGiftMessage(text: string, options: ParseOptions = {}): ParseResult {
   const now = options.now ?? new Date();
+  const lang = options.lang ?? 'en';
   const lower = text.toLowerCase();
   const urls = extractUrls(text);
   const textNoUrls = text.replace(URL_RE, ' ');
@@ -313,8 +325,9 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
   const hasKeyword = GIFT_KEYWORDS.some((k) => lower.includes(k));
   const vendors = findVendors(textNoUrls, urls);
   const issuerVendor = vendors.find((v) => v.vendor.issuer)?.vendor;
-  const brandVendors = vendors.filter((v) => !v.vendor.issuer).map((v) => v.vendor.name);
-  const phrase = extractPlaces(textNoUrls);
+  const issuerName = issuerVendor && displayName(issuerVendor, lang);
+  const brandVendors = vendors.filter((v) => !v.vendor.issuer).map((v) => displayName(v.vendor, lang));
+  const phrase = extractPlaces(textNoUrls, lang);
   const amount = extractAmount(textNoUrls);
   const expiry = extractExpiry(textNoUrls, lowerNoUrls, now);
   const pin = extractPin(textNoUrls, lowerNoUrls);
@@ -324,9 +337,9 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
 
   // A store named in a phrase ("לפוקס") beats one merely mentioned; other known chains become places.
   let brand: string | undefined = phrase.brand ?? brandVendors[0];
-  if (brand && issuerVendor && brand === issuerVendor.name) brand = undefined;
+  if (brand && brand === issuerName) brand = undefined;
   const places = [...phrase.places, ...brandVendors].filter(
-    (p, i, all) => p !== brand && p !== issuerVendor?.name && all.indexOf(p) === i,
+    (p, i, all) => p !== brand && p !== issuerName && all.indexOf(p) === i,
   );
 
   let confidence = 0;
@@ -341,7 +354,7 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
 
   const fields: ParsedFields = {
     brand,
-    issuer: issuerVendor?.name,
+    issuer: issuerName,
     places: places.length ? places : undefined,
     code,
     pin,
