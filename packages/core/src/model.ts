@@ -26,6 +26,8 @@ export interface GiftCard {
   brand: string;
   /** Who issued it, e.g. "BuyMe". */
   issuer?: string;
+  /** Other stores or chains where the card can be used, besides `brand`. */
+  places?: string[];
   code?: string;
   pin?: string;
   barcodeFormat: BarcodeFormat;

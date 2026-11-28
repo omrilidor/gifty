@@ -1,21 +1,23 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Clipboard from 'expo-clipboard';
 import {
   BARCODE_FORMATS,
   DEFAULT_CURRENCY,
   parseISODate,
+  splitPlaces,
   toISODate,
   type BarcodeFormat,
   type CardSource,
   type GiftCard,
   type GiftCardInput,
 } from '@gifty/core';
-import { parseGiftMessage } from '@gifty/parser';
+import { extractUrls, parseGiftMessage, parseGiftPage, type PageSnapshot, type ParsedFields } from '@gifty/parser';
 import { formatDate } from '../lib/format';
 import { t, type StringKey } from '../lib/i18n';
 import { space, useTheme } from '../lib/theme';
+import { LinkReader } from './LinkReader';
 import { Button, Card, Chip, Field, Input } from './ui';
 
 const CURRENCIES = ['ILS', 'USD', 'EUR'];
@@ -30,6 +32,7 @@ const BARCODE_LABEL: Record<BarcodeFormat, StringKey> = {
 interface FormState {
   brand: string;
   issuer: string;
+  places: string;
   code: string;
   pin: string;
   amount: string;
@@ -46,6 +49,7 @@ function toForm(card?: GiftCard): FormState {
   return {
     brand: card?.brand ?? '',
     issuer: card?.issuer ?? '',
+    places: card?.places?.join(', ') ?? '',
     code: card?.code ?? '',
     pin: card?.pin ?? '',
     amount: card?.amountInitial !== undefined ? String(card.amountInitial) : '',
@@ -76,28 +80,59 @@ export function CardForm({
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
+  const [readingUrl, setReadingUrl] = useState<string | null>(null);
+
+  function fillFrom(f: ParsedFields) {
+    setForm((prev) => {
+      const places = splitPlaces([prev.places, ...(f.places ?? [])].join(','));
+      // A store card names the brand; a multi-store voucher may only name the issuer or a list of places.
+      const brand = f.brand ?? (prev.brand || places.shift() || f.issuer || '');
+      return {
+        ...prev,
+        brand,
+        issuer: f.issuer ?? prev.issuer,
+        places: places.filter((p) => p !== brand).join(', '),
+        code: f.code ?? prev.code,
+        pin: f.pin ?? prev.pin,
+        amount: f.amount !== undefined ? String(f.amount) : prev.amount,
+        currency: f.currency ?? prev.currency,
+        expiresOn: f.expiresOn ?? prev.expiresOn,
+        redeemUrl: f.redeemUrl ?? prev.redeemUrl,
+        barcodeFormat: prev.barcodeFormat === 'none' && f.code ? 'code128' : prev.barcodeFormat,
+      };
+    });
+  }
+
   function applyMessage(text: string) {
     const result = parseGiftMessage(text, { source: 'share' });
     const f = result.fields;
-    if (!Object.keys(f).length) {
+    const url = f.redeemUrl ?? extractUrls(text)[0];
+    if (Object.keys(f).length) {
+      fillFrom(f);
+      setParsed({ source: 'share', hash: result.sourceHash });
+      setPasteNote(t('pasteFound'));
+    } else if (!url) {
       setPasteNote(t('pasteNothing'));
+    }
+    // The message's link usually has the full details; read it too.
+    if (url) readLink(url);
+  }
+
+  function readLink(url: string) {
+    setPasteNote(null);
+    setReadingUrl(url.trim());
+  }
+
+  function onPageRead(page: PageSnapshot | null) {
+    setReadingUrl(null);
+    const result = page ? parseGiftPage(page) : null;
+    if (!result?.isGiftCard) {
+      setPasteNote(t('linkFailed'));
       return;
     }
-    setForm((prev) => ({
-      ...prev,
-      // A store card names the brand; a multi-store voucher only names the issuer.
-      brand: f.brand ?? (prev.brand || f.issuer || ''),
-      issuer: f.issuer ?? prev.issuer,
-      code: f.code ?? prev.code,
-      pin: f.pin ?? prev.pin,
-      amount: f.amount !== undefined ? String(f.amount) : prev.amount,
-      currency: f.currency ?? prev.currency,
-      expiresOn: f.expiresOn ?? prev.expiresOn,
-      redeemUrl: f.redeemUrl ?? prev.redeemUrl,
-      barcodeFormat: prev.barcodeFormat === 'none' && f.code ? 'code128' : prev.barcodeFormat,
-    }));
-    setParsed({ source: 'share', hash: result.sourceHash });
-    setPasteNote(t('pasteFound'));
+    fillFrom(result.fields);
+    setParsed((prev) => prev ?? { source: 'share', hash: result.sourceHash });
+    setPasteNote(t('linkFound'));
   }
 
   async function pasteFromClipboard() {
@@ -128,6 +163,7 @@ export function CardForm({
     const input: GiftCardInput = {
       brand: form.brand.trim(),
       issuer: opt(form.issuer),
+      places: splitPlaces(form.places).length ? splitPlaces(form.places) : undefined,
       code: opt(form.code),
       pin: opt(form.pin),
       amountInitial: amount,
@@ -168,12 +204,24 @@ export function CardForm({
                 style={{ flex: 1 }}
               />
             </View>
-            {pasteNote ? <Text style={{ color: c.textMuted, marginTop: space.sm }}>{pasteNote}</Text> : null}
           </Card>
+        ) : null}
+
+        {readingUrl ? (
+          <View style={[styles.row, { marginBottom: space.lg }]}>
+            <ActivityIndicator color={c.primary} />
+            <Text style={{ color: c.textMuted, flex: 1 }}>{t('linkReading')}</Text>
+            <LinkReader url={readingUrl} onDone={onPageRead} />
+          </View>
+        ) : pasteNote ? (
+          <Text style={{ color: c.textMuted, marginBottom: space.lg }}>{pasteNote}</Text>
         ) : null}
 
         <Field label={t('brand')}>
           <Input value={form.brand} onChangeText={(v) => set('brand', v)} placeholder={t('brandPlaceholder')} />
+        </Field>
+        <Field label={t('places')} hint={t('placesHint')}>
+          <Input value={form.places} onChangeText={(v) => set('places', v)} placeholder={t('placesPlaceholder')} />
         </Field>
         <Field label={t('issuer')}>
           <Input value={form.issuer} onChangeText={(v) => set('issuer', v)} placeholder={t('issuerPlaceholder')} />
@@ -218,6 +266,15 @@ export function CardForm({
             autoCorrect={false}
             placeholder="https://"
           />
+          {/^https?:\/\/\S+$/i.test(form.redeemUrl.trim()) ? (
+            <Button
+              kind="secondary"
+              title={t('readLink')}
+              onPress={() => readLink(form.redeemUrl)}
+              busy={!!readingUrl}
+              style={{ marginTop: space.sm }}
+            />
+          ) : null}
         </Field>
 
         <Field label={t('barcode')}>

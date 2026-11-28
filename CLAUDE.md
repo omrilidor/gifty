@@ -55,7 +55,16 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
 - Branch `feature/app-lock` (on top of phase-1, pushed): lock using the phone's own unlock method (fingerprint, PIN or pattern) on start and after
   60 s in background (`src/state/AppLock.tsx`, timing in `packages/core/src/lock.ts`), Settings
   screen with an on/off switch (turning it off needs auth). On by default.
-- Not yet verified on a real phone/emulator. `expo lint` not set up yet.
+- Owner tested in Expo Go on 2026-11-28: list/expiry/redeem link/usage/lock/persistence all work.
+- Branch `feature/feedback-round-1` (on top of app-lock, pushed): totals header removed; cards have
+  `places[]` + wallet search (`matchesSearch`); parser much better at free Hebrew text (store after
+  ל/למימוש ב, place lists, Hebrew/English month names, ש''ח, amount words, ~40 vendors with
+  whole-word matching); **link reader**: `components/LinkReader.tsx` opens the gift URL in a hidden
+  `react-native-webview` on the phone, collects title/meta/innerText/embedded JSON, and
+  `parseGiftPage` (`packages/parser/src/page.ts`) turns it into fields. Runs automatically when a
+  pasted message has a link, or via "Fill in from the link". Not yet tried on real gift pages —
+  vendor-specific tweaks need real pages saved in `samples/`.
+- `expo lint` not set up yet.
 
 ## Next
 1. Owner tries Phase 1 in Expo Go; fix what comes up.

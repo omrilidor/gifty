@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { activeTotals, visibleCards, type CardFilter } from '@gifty/core';
+import { matchesSearch, visibleCards, type CardFilter } from '@gifty/core';
 import { CardRow } from '../components/CardRow';
-import { Chip } from '../components/ui';
-import { formatMoney } from '../lib/format';
+import { Chip, Input } from '../components/ui';
 import { t, type StringKey } from '../lib/i18n';
 import { space, useTheme } from '../lib/theme';
 import { useCards } from '../state/CardsContext';
@@ -22,13 +21,13 @@ export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const { cards, loaded } = useCards();
   const [filter, setFilter] = useState<CardFilter>('active');
+  const [query, setQuery] = useState('');
   // "Today" is computed per render so the list stays right after midnight.
   const today = new Date();
-  const list = useMemo(() => visibleCards(cards, filter, today), [cards, filter, today.toDateString()]);
-  const totals = useMemo(() => activeTotals(cards, today), [cards, today.toDateString()]);
-  const totalText = Object.entries(totals)
-    .map(([cur, n]) => formatMoney(n, cur))
-    .join(' · ');
+  const list = useMemo(
+    () => visibleCards(cards, filter, today).filter((card) => matchesSearch(card, query)),
+    [cards, filter, query, today.toDateString()],
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -38,11 +37,17 @@ export default function WalletScreen() {
         contentContainerStyle={{ padding: space.lg, paddingBottom: 120 + insets.bottom }}
         ListHeaderComponent={
           <View>
-            {totalText ? (
-              <View style={{ marginBottom: space.lg }}>
-                <Text style={{ color: c.textMuted, fontWeight: '600' }}>{t('totalAvailable')}</Text>
-                <Text style={[styles.total, { color: c.text }]}>{totalText}</Text>
-              </View>
+            {cards.length ? (
+              <Input
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('searchPlaceholder')}
+                accessibilityLabel={t('searchPlaceholder')}
+                autoCorrect={false}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+                style={{ marginBottom: space.md }}
+              />
             ) : null}
             <View style={styles.filters}>
               {FILTERS.map((f) => (
@@ -80,7 +85,6 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
-  total: { fontSize: 30, fontWeight: '800' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
   empty: { alignItems: 'center', paddingTop: 64, gap: space.sm, paddingHorizontal: space.xl },
   emptyTitle: { fontSize: 18, fontWeight: '700' },

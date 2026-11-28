@@ -46,6 +46,53 @@ describe('Hebrew SMS', () => {
   });
 });
 
+describe('Hebrew free text', () => {
+  it('reads store, amount, expiry and code from a casual sentence', () => {
+    const r = parseGiftMessage('קיבלתי כרטיס מתנה לפוקס בשווי 200 שקל, בתוקף עד 31.12.2027. הקוד שלך הוא: 55512345', { now });
+    expect(r.fields).toMatchObject({
+      brand: 'Fox',
+      amount: 200,
+      currency: 'ILS',
+      expiresOn: '2027-12-31',
+      code: '55512345',
+    });
+    expect(r.isGiftCard).toBe(true);
+  });
+
+  it('keeps an unknown store name as written', () => {
+    const r = parseGiftMessage('שובר מתנה למסעדת הדג הכחול על סך 150 ש\'\'ח', { now });
+    expect(r.fields.brand).toBe('מסעדת הדג הכחול');
+    expect(r.fields.amount).toBe(150);
+    expect(r.fields.currency).toBe('ILS');
+  });
+
+  it('reads Hebrew month names', () => {
+    const r = parseGiftMessage('תו קנייה לקסטרו, ניתן לממש עד 15 במרץ 2028', { now });
+    expect(r.fields.brand).toBe('Castro');
+    expect(r.fields.expiresOn).toBe('2028-03-15');
+  });
+
+  it('reads an amount without a currency after an amount word', () => {
+    expect(parseGiftMessage('גיפט קארד בשווי 300', { now }).fields).toMatchObject({ amount: 300 });
+    expect(parseGiftMessage('גיפט קארד בשווי 300', { now }).fields.currency).toBeUndefined();
+  });
+
+  it('lists several places a voucher can be used', () => {
+    const r = parseGiftMessage(
+      'כרטיס מתנה של BuyMe על סך 400 ₪. ניתן לממש ברשתות: פוקס, קסטרו, גולף ורנואר. קוד: 9988-7766',
+      { now },
+    );
+    expect(r.fields.issuer).toBe('BuyMe');
+    expect(r.fields.brand).toBe('Fox');
+    expect(r.fields.places).toEqual(['Castro', 'Golf', 'Renuar']);
+    expect(r.fields.code).toBe('9988-7766');
+  });
+
+  it('does not see "ace" inside other words', () => {
+    expect(parseGiftMessage('Gift card for a place you love, code 12345678', { now }).fields.brand).not.toBe('ACE');
+  });
+});
+
 describe('English email', () => {
   it('parses a gift card email with labelled expiry and PIN code', () => {
     const email = `Hi there,
@@ -77,6 +124,11 @@ describe('helpers', () => {
     expect(extractAmount('סך של 1,500 ₪')).toEqual({ amount: 1500, currency: 'ILS' });
     expect(extractAmount('worth €25.5')).toEqual({ amount: 25.5, currency: 'EUR' });
     expect(extractAmount('no money here')).toBeUndefined();
+  });
+
+  it('reads English month names', () => {
+    expect(extractDates('Valid until December 31, 2027', now).map((d) => d.iso)).toEqual(['2027-12-31']);
+    expect(extractDates('expires 5 Jan 2028', now).map((d) => d.iso)).toEqual(['2028-01-05']);
   });
 
   it('reads dates day-first and rejects impossible ones', () => {

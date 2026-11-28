@@ -95,6 +95,19 @@ function CardDetail({ card }: { card: GiftCard }) {
         </View>
       </Card>
 
+      {card.places?.length ? (
+        <Card style={{ marginBottom: space.lg }}>
+          <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: '600', marginBottom: space.sm }}>{t('places')}</Text>
+          <View style={styles.places}>
+            {card.places.map((p) => (
+              <View key={p} style={[styles.place, { backgroundColor: c.surfaceAlt }]}>
+                <Text style={{ color: c.text, fontWeight: '600' }}>{p}</Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+      ) : null}
+
       {/* Code, PIN, barcode */}
       {card.code || card.pin || barcodeValue ? (
         <Card style={{ marginBottom: space.lg }}>
@@ -219,6 +232,8 @@ const styles = StyleSheet.create({
   code: { fontSize: 22, fontWeight: '700', letterSpacing: 1, fontFamily: 'monospace', writingDirection: 'ltr' },
   copyBtn: { borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
   gap: { marginBottom: space.sm },
+  places: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  place: { borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs },
   row: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   historyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
 });

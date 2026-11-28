@@ -119,3 +119,30 @@ export function reminderTimes(
 export function roundMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/** Lower-case and drop spaces, hyphens and quote marks, so "Super-Pharm" matches "super pharm". */
+function normalizeForSearch(s: string): string {
+  return s.toLowerCase().replace(/[\s\-–—'"`׳״.]/g, '');
+}
+
+/** True when the query matches the card's name, issuer or one of the places it can be used. */
+export function matchesSearch(card: Pick<GiftCard, 'brand' | 'issuer' | 'places'>, query: string): boolean {
+  const q = normalizeForSearch(query);
+  if (!q) return true;
+  return [card.brand, card.issuer, ...(card.places ?? [])].some((s) => !!s && normalizeForSearch(s).includes(q));
+}
+
+/** Splits "Fox, Castro\nGolf" into ['Fox', 'Castro', 'Golf'], dropping blanks and duplicates. */
+export function splitPlaces(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/[,\n،;]/)) {
+    const p = raw.trim();
+    const key = p.toLowerCase();
+    if (p && !seen.has(key)) {
+      seen.add(key);
+      out.push(p);
+    }
+  }
+  return out;
+}

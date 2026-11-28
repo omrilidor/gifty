@@ -1,12 +1,15 @@
 import { fingerprint, makeDate, toISODate, type CardSource } from '@gifty/core';
-import { findVendor } from './vendors';
+import { findVendors, vendorByName } from './vendors';
 
 export interface ParsedFields {
   brand?: string;
   issuer?: string;
+  /** Other places the card can be used. */
+  places?: string[];
   code?: string;
   pin?: string;
   amount?: number;
+  /** Only set when the text names a currency. */
   currency?: string;
   /** YYYY-MM-DD */
   expiresOn?: string;
@@ -35,20 +38,22 @@ export interface ParseOptions {
 
 const GIFT_KEYWORDS = [
   'gift card', 'giftcard', 'gift voucher', 'e-gift', 'egift', 'voucher', 'gift code', 'store credit',
-  'כרטיס מתנה', 'כרטיס מתנה דיגיטלי', 'שובר', 'שובר מתנה', 'תו קנייה', 'תווי קנייה', 'גיפט קארד', 'גיפטקארד',
-  'קיבלת מתנה', 'שלחו לך מתנה', 'מתנה מ',
+  'כרטיס מתנה', 'כרטיס מתנה דיגיטלי', 'כרטיס נטען', 'שובר', 'שובר מתנה', 'תו קנייה', 'תווי קנייה', 'תו שי',
+  'גיפט קארד', 'גיפטקארד', 'גיפט כארד', 'קיבלת מתנה', 'שלחו לך מתנה', 'מתנה מ', 'כרטיס שי',
 ];
 
 const EXPIRY_LABELS = [
-  'valid until', 'valid thru', 'valid through', 'expires on', 'expires', 'expiry date', 'expiration date',
-  'expiry', 'exp.', 'exp:', 'use by',
-  'בתוקף עד', 'תוקף עד', 'תוקף:', 'תוקף השובר', 'תאריך תפוגה', 'תאריך תוקף', 'ניתן לממש עד', 'למימוש עד', 'עד לתאריך',
+  'valid until', 'valid thru', 'valid through', 'valid till', 'expires on', 'expires', 'expiry date',
+  'expiration date', 'expiry', 'exp.', 'exp:', 'use by',
+  'בתוקף עד', 'בתוקף לגבי', 'תוקף עד', 'תוקף:', 'תוקף השובר', 'תוקף הכרטיס', 'תאריך תפוגה', 'תאריך תוקף',
+  'ניתן לממש עד', 'ניתן להשתמש עד', 'למימוש עד', 'עד לתאריך', 'עד תאריך', 'פג תוקף', 'יפוג', 'תוקף',
 ];
 
 const CODE_LABELS = [
   'voucher code', 'gift code', 'redemption code', 'claim code', 'card number', 'card no', 'coupon code',
   'voucher number', 'code',
-  'קוד שובר', 'קוד מימוש', 'קוד הטבה', 'קוד קופון', 'מספר שובר', "מס' שובר", 'מספר כרטיס', "מס' כרטיס", 'מספר השובר', 'קוד',
+  'קוד שובר', 'קוד השובר', 'קוד מימוש', 'קוד המימוש', 'קוד הטבה', 'קוד קופון', 'קוד הכרטיס', 'קוד מתנה',
+  'מספר שובר', "מס' שובר", 'מספר כרטיס', "מס' כרטיס", 'מספר השובר', 'מספר הכרטיס', 'ברקוד', 'קוד',
 ];
 
 const PIN_LABELS = ['pin code', 'pin', 'cvv', 'security code', 'קוד סודי', 'קוד אבטחה', 'סיסמה', 'סיסמא', 'pin:'];
@@ -69,17 +74,24 @@ function pickRedeemUrl(urls: string[]): string | undefined {
   return scored[0]?.u;
 }
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  '₪': 'ILS', 'ש"ח': 'ILS', 'ש״ח': 'ILS', 'שח': 'ILS', 'שקל': 'ILS', 'שקלים': 'ILS', 'nis': 'ILS', 'ils': 'ILS',
-  '$': 'USD', 'usd': 'USD', '€': 'EUR', 'eur': 'EUR', '£': 'GBP', 'gbp': 'GBP',
-};
-
 const NUM = String.raw`(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?`;
+const SHEKEL = String.raw`ש(?:["״”]|'{1,2}|׳{1,2})?ח`;
 const CUR_BEFORE = String.raw`(₪|\$|€|£|NIS|ILS|USD|EUR|GBP)`;
-const CUR_AFTER = String.raw`(₪|ש["״]ח|שח|שקלים|שקל|NIS|ILS|USD|EUR|GBP|\$|€|£)`;
+const CUR_AFTER = String.raw`(₪|${SHEKEL}|שקלים|שקל|NIS|ILS|USD|EUR|GBP|\$|€|£)`;
+/** Words that introduce an amount even without a currency: "בשווי 200", "Amount: 50". */
+const AMOUNT_LABEL = String.raw`(?:על\s+סך|בסך|סך|בשווי|שווי|סכום|בסכום|ערך|amount|value|worth|balance)(?:\s+של)?\s*[:：]?\s*`;
 
-export function extractAmount(text: string): { amount: number; currency: string } | undefined {
-  const candidates: { amount: number; currency: string; index: number }[] = [];
+function currencyOf(sym: string): string {
+  const s = sym.toLowerCase();
+  if (s.startsWith('ש') || s === '₪' || s === 'nis' || s === 'ils') return 'ILS';
+  if (s === '$' || s === 'usd') return 'USD';
+  if (s === '€' || s === 'eur') return 'EUR';
+  if (s === '£' || s === 'gbp') return 'GBP';
+  return 'ILS';
+}
+
+export function extractAmount(text: string): { amount: number; currency?: string } | undefined {
+  const candidates: { amount: number; currency?: string; index: number }[] = [];
   const before = new RegExp(`${CUR_BEFORE}\\s?${NUM}`, 'gi');
   const after = new RegExp(`${NUM}\\s?${CUR_AFTER}`, 'gi');
   for (const m of text.matchAll(before)) {
@@ -89,7 +101,15 @@ export function extractAmount(text: string): { amount: number; currency: string 
     candidates.push({ amount: toNumber(m[1], m[2]), currency: currencyOf(m[3]), index: m.index ?? 0 });
   }
   const valid = candidates.filter((c) => c.amount > 0 && c.amount < 100000);
-  if (!valid.length) return undefined;
+  if (!valid.length) {
+    // No currency anywhere: accept a number right after an amount word.
+    const m = new RegExp(`${AMOUNT_LABEL}${NUM}(?![\\d./-])`, 'i').exec(text);
+    if (m) {
+      const amount = toNumber(m[1], m[2]);
+      if (amount > 0 && amount < 100000) return { amount };
+    }
+    return undefined;
+  }
   // The face value is almost always the first amount mentioned.
   valid.sort((a, b) => a.index - b.index);
   return { amount: valid[0].amount, currency: valid[0].currency };
@@ -99,11 +119,33 @@ function toNumber(intPart: string, frac?: string): number {
   return Number(intPart.replace(/,/g, '') + (frac ? `.${frac}` : ''));
 }
 
-function currencyOf(sym: string): string {
-  return CURRENCY_SYMBOLS[sym.toLowerCase()] ?? CURRENCY_SYMBOLS[sym] ?? 'ILS';
+// ---------- dates ----------
+
+const MONTHS: [RegExp, number][] = [
+  [/^(ינואר|jan(uary)?)$/i, 1],
+  [/^(פברואר|feb(ruary)?)$/i, 2],
+  [/^(מרץ|מרס|mar(ch)?)$/i, 3],
+  [/^(אפריל|apr(il)?)$/i, 4],
+  [/^(מאי|may)$/i, 5],
+  [/^(יוני|jun(e)?)$/i, 6],
+  [/^(יולי|jul(y)?)$/i, 7],
+  [/^(אוגוסט|aug(ust)?)$/i, 8],
+  [/^(ספטמבר|sep(t|tember)?)$/i, 9],
+  [/^(אוקטובר|oct(ober)?)$/i, 10],
+  [/^(נובמבר|nov(ember)?)$/i, 11],
+  [/^(דצמבר|dec(ember)?)$/i, 12],
+];
+const MONTH_WORD = String.raw`(ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
+
+function monthNumber(word: string): number | undefined {
+  return MONTHS.find(([re]) => re.test(word))?.[1];
 }
 
 const DATE_RE = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b|\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/g;
+/** "31 בדצמבר 2026", "31 December 2026", "ה-31 לדצמבר 2026". */
+const DAY_MONTH_YEAR_RE = new RegExp(String.raw`(?<!\d)(\d{1,2})\s*[בל]?[-־]?\s*${MONTH_WORD}\.?,?\s+(\d{4})`, 'gi');
+/** "December 31, 2026". */
+const MONTH_DAY_YEAR_RE = new RegExp(String.raw`${MONTH_WORD}\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})`, 'gi');
 
 interface FoundDate {
   iso: string;
@@ -113,18 +155,27 @@ interface FoundDate {
 /** All dates in the text, day-first (Israeli/European format) unless written YYYY-MM-DD. */
 export function extractDates(text: string, now: Date): FoundDate[] {
   const found: FoundDate[] = [];
+  const push = (date: Date | undefined, index: number) => {
+    if (date && !found.some((f) => f.index === index)) found.push({ iso: toISODate(date), index });
+  };
   for (const m of text.matchAll(DATE_RE)) {
-    let date: Date | undefined;
     if (m[1]) {
-      date = makeDate(Number(m[1]), Number(m[2]), Number(m[3]));
+      push(makeDate(Number(m[1]), Number(m[2]), Number(m[3])), m.index ?? 0);
     } else {
       let year = Number(m[6]);
       if (m[6].length === 2) year += Math.floor(now.getFullYear() / 100) * 100;
-      date = makeDate(year, Number(m[5]), Number(m[4]));
+      push(makeDate(year, Number(m[5]), Number(m[4])), m.index ?? 0);
     }
-    if (date) found.push({ iso: toISODate(date), index: m.index ?? 0 });
   }
-  return found;
+  for (const m of text.matchAll(DAY_MONTH_YEAR_RE)) {
+    const month = monthNumber(m[2]);
+    if (month) push(makeDate(Number(m[3]), month, Number(m[1])), m.index ?? 0);
+  }
+  for (const m of text.matchAll(MONTH_DAY_YEAR_RE)) {
+    const month = monthNumber(m[1]);
+    if (month) push(makeDate(Number(m[3]), month, Number(m[2])), m.index ?? 0);
+  }
+  return found.sort((a, b) => a.index - b.index);
 }
 
 function extractExpiry(text: string, lower: string, now: Date): { iso: string; labelled: boolean } | undefined {
@@ -146,8 +197,12 @@ function extractExpiry(text: string, lower: string, now: Date): { iso: string; l
   return { iso: latest.iso, labelled: false };
 }
 
+// ---------- code / PIN ----------
+
+/** Filler words allowed between a label and the code: "הקוד שלך הוא: 1234", "your code is 1234". */
+const FILLER = String.raw`(?:(?:שלך|שלכם|שלכן|הוא|היא|הינו|הנו|הינה|is|for)[\s:：\-–]*)*`;
 /** A token that looks like a gift card code: 4+ alphanumerics, optionally in groups. */
-const CODE_TOKEN = /^[\s:：#\-–—.]*([A-Z0-9](?:[A-Z0-9]|[- ](?=[A-Z0-9])){3,39})/i;
+const CODE_TOKEN = new RegExp(String.raw`^[\s:：#\-–—.]*${FILLER}([A-Z0-9](?:[A-Z0-9]|[- ](?=[A-Z0-9])){3,39})`, 'i');
 
 function looksLikeCode(token: string): boolean {
   const compact = token.replace(/[- ]/g, '');
@@ -168,10 +223,11 @@ function extractLabelled(text: string, lower: string, labels: string[], max: num
         from = i + label.length;
         continue;
       }
-      const rest = text.slice(i + label.length, i + label.length + max + 10);
+      const rest = text.slice(i + label.length, i + label.length + max + 30);
       const m = CODE_TOKEN.exec(rest);
       if (m) {
-        const token = m[1].trim().replace(/\s+/g, ' ');
+        // A code stops at a line break, and "1234 בתוקף" shouldn't pull in following words.
+        const token = m[1].split(/\n/)[0].trim().replace(/\s+/g, ' ');
         if (looksLikeCode(token)) return token.slice(0, max);
       }
       from = i + label.length;
@@ -184,10 +240,65 @@ function extractPin(text: string, lower: string): string | undefined {
   for (const label of PIN_LABELS) {
     const i = lower.indexOf(label);
     if (i < 0) continue;
-    const m = /^[\s:：#\-]*(\d{3,8})\b/.exec(text.slice(i + label.length, i + label.length + 20));
+    const m = new RegExp(String.raw`^[\s:：#\-]*${FILLER}(\d{3,8})\b`).exec(text.slice(i + label.length, i + label.length + 30));
     if (m) return m[1];
   }
   return undefined;
+}
+
+// ---------- where it can be used ----------
+
+/** Words that end a store name: "לפוקס בסך 200", "for Fox valid until". */
+const NAME_STOP = new Set([
+  'בסך', 'על', 'סך', 'בשווי', 'שווי', 'עד', 'בתוקף', 'תוקף', 'קוד', 'מספר', 'מאת', 'ממני', 'שנטען', 'נטען',
+  'שקיבלת', 'קיבלת', 'ש"ח', 'ש״ח', 'שח', 'בלבד', 'ניתן', 'למימוש', 'לשימוש', 'וניתן', 'הכרטיס', 'השובר',
+  'worth', 'valid', 'code', 'from', 'with', 'of', 'expires', 'until', 'is', 'and', 'the', 'pin',
+]);
+/** Phrases that are not a store: "לשימוש באתר", "תו קנייה לכל הרשתות". */
+const NOT_A_NAME = /^(?:ה?אתר|ה?אפליקציה|כל|ה?רשת|ה?רשתות|ה?חנות|ה?חנויות|ה?קופה|שימוש|מימוש|קנייה|רכישה|מתנה|you|your|use|online|store|stores)$/i;
+
+const SINGLE_CUES = [
+  String.raw`(?:כרטיס\s+מתנה|כרטיס\s+שי|שובר\s+מתנה|שובר|תו\s+קנייה|תו\s+שי|גיפט\s*קארד)\s+(?:ל|של|ב)[-־]?`,
+  String.raw`(?:לשימוש|למימוש|לממש|להשתמש|לרכישה|לרכישות|תקף|תקפה|ניתן\s+לממש|ניתן\s+להשתמש)\s+ב(?:רשת|חנות|סניפי)?\s*[-־]?`,
+  String.raw`(?:valid|redeemable|usable|to\s+use|use\s+it)\s+at\s+`,
+  String.raw`(?:gift\s+card|voucher|e-?gift)\s+(?:for|to|at)\s+`,
+];
+/** "ניתן לממש ברשתות: פוקס, קסטרו וגולף" → a list of places. */
+const LIST_CUE = String.raw`(?:ברשתות|בחנויות|בבתי\s+העסק|ברשתות\s+הבאות|בחנויות\s+הבאות|valid\s+at\s+the\s+following\s+stores|participating\s+stores)\s*[:：]?\s*`;
+
+function cleanName(raw: string): string | undefined {
+  const words: string[] = [];
+  for (const w of raw.trim().split(/\s+/)) {
+    const bare = w.replace(/[.,;:!?()"״]+$/, '');
+    if (!bare || NAME_STOP.has(bare.toLowerCase()) || /^\d/.test(bare)) break;
+    words.push(bare);
+    if (words.length === 3 || bare !== w) break; // punctuation ends the name
+  }
+  const name = words.join(' ').replace(/^[-־]/, '').trim();
+  if (name.length < 2 || NOT_A_NAME.test(name)) return undefined;
+  return name;
+}
+
+function canonical(name: string): string {
+  return vendorByName(name)?.name ?? name;
+}
+
+function extractPlaces(text: string): { brand?: string; places: string[] } {
+  const list = new RegExp(`${LIST_CUE}([^\\n.!?]{2,200})`, 'i').exec(text);
+  if (list) {
+    const parts = list[1]
+      .split(/\s*(?:,|،|\/|\s+and\s+|\s+ו(?=[֐-׿]{2}))\s*/i)
+      .map((p) => cleanName(p))
+      .filter((p): p is string => !!p)
+      .map(canonical);
+    if (parts.length) return { brand: parts[0], places: parts.slice(1) };
+  }
+  for (const cue of SINGLE_CUES) {
+    const m = new RegExp(`${cue}([^\\n]{2,60})`, 'i').exec(text);
+    const name = m && cleanName(m[1]);
+    if (name) return { brand: canonical(name), places: [] };
+  }
+  return { places: [] };
 }
 
 // ---------- main entry ----------
@@ -200,7 +311,10 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
   const lowerNoUrls = textNoUrls.toLowerCase();
 
   const hasKeyword = GIFT_KEYWORDS.some((k) => lower.includes(k));
-  const vendor = findVendor(text, urls);
+  const vendors = findVendors(textNoUrls, urls);
+  const issuerVendor = vendors.find((v) => v.vendor.issuer)?.vendor;
+  const brandVendors = vendors.filter((v) => !v.vendor.issuer).map((v) => v.vendor.name);
+  const phrase = extractPlaces(textNoUrls);
   const amount = extractAmount(textNoUrls);
   const expiry = extractExpiry(textNoUrls, lowerNoUrls, now);
   const pin = extractPin(textNoUrls, lowerNoUrls);
@@ -208,9 +322,17 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
   if (code && pin && code.replace(/\D/g, '') === pin) code = undefined;
   const redeemUrl = pickRedeemUrl(urls);
 
+  // A store named in a phrase ("לפוקס") beats one merely mentioned; other known chains become places.
+  let brand: string | undefined = phrase.brand ?? brandVendors[0];
+  if (brand && issuerVendor && brand === issuerVendor.name) brand = undefined;
+  const places = [...phrase.places, ...brandVendors].filter(
+    (p, i, all) => p !== brand && p !== issuerVendor?.name && all.indexOf(p) === i,
+  );
+
   let confidence = 0;
   if (hasKeyword) confidence += 0.4;
-  if (vendor) confidence += vendor.issuer ? 0.2 : 0.1;
+  if (issuerVendor) confidence += 0.2;
+  else if (brand) confidence += 0.1;
   if (code) confidence += 0.25;
   if (amount) confidence += 0.1;
   if (expiry) confidence += expiry.labelled ? 0.15 : 0.05;
@@ -218,8 +340,9 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
   confidence = Math.min(1, Math.round(confidence * 100) / 100);
 
   const fields: ParsedFields = {
-    brand: vendor && !vendor.issuer ? vendor.name : undefined,
-    issuer: vendor?.issuer ? vendor.name : undefined,
+    brand,
+    issuer: issuerVendor?.name,
+    places: places.length ? places : undefined,
     code,
     pin,
     amount: amount?.amount,

@@ -34,9 +34,9 @@ export function CardRow({ card, today, onPress }: { card: GiftCard; today: Date;
         <Text style={[styles.brand, { color: c.text }]} numberOfLines={1}>
           {card.brand}
         </Text>
-        {card.issuer ? (
+        {card.issuer || card.places?.length ? (
           <Text style={{ color: c.textMuted, fontSize: 13 }} numberOfLines={1}>
-            {card.issuer}
+            {[card.issuer, card.places?.join(', ')].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
         <View style={[styles.expiryPill, { backgroundColor: urgent ? c.warnBg : 'transparent' }]}>

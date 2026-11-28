@@ -70,6 +70,7 @@ service cloud.firestore {
         && c.barcodeFormat in ['none', 'qrcode', 'code128', 'ean13']
         && c.usage is list && c.usage.size() <= 500
         && (!('code' in c) || (c.code is string && c.code.size() <= 200))
+        && (!('places' in c) || (c.places is list && c.places.size() <= 200))
         && (!('amountInitial' in c) || (c.amountInitial is number && c.amountInitial > 0));
     }
   }
