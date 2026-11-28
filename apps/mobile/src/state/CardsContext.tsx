@@ -1,0 +1,84 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { randomUUID } from 'expo-crypto';
+import {
+  createCard,
+  recordUsage as addUsage,
+  type GiftCard,
+  type GiftCardInput,
+} from '@gifty/core';
+import type { CardRepository } from '../data/repository';
+import { LocalCardRepository } from '../data/localRepository';
+import { syncReminders } from '../lib/notifications';
+
+interface CardsApi {
+  cards: GiftCard[];
+  loaded: boolean;
+  getCard(id: string): GiftCard | undefined;
+  addCard(input: GiftCardInput): Promise<GiftCard>;
+  updateCard(id: string, changes: Partial<GiftCardInput>): Promise<void>;
+  setStatus(id: string, status: GiftCard['status']): Promise<void>;
+  recordUsage(id: string, amount: number, note?: string): Promise<void>;
+  removeCard(id: string): Promise<void>;
+}
+
+const CardsContext = createContext<CardsApi | null>(null);
+
+export function CardsProvider({ children, repository }: { children: ReactNode; repository?: CardRepository }) {
+  const repo = useMemo(() => repository ?? new LocalCardRepository(), [repository]);
+  const [cards, setCards] = useState<GiftCard[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+
+  useEffect(
+    () =>
+      repo.subscribe((next) => {
+        setCards(next);
+        setLoaded(true);
+        void syncReminders(next).catch(() => undefined);
+      }),
+    [repo],
+  );
+
+  const getCard = useCallback((id: string) => cards.find((c) => c.id === id), [cards]);
+
+  const mustGet = (id: string): GiftCard => {
+    const card = cardsRef.current.find((c) => c.id === id);
+    if (!card) throw new Error(`Card ${id} not found`);
+    return card;
+  };
+
+  const api: CardsApi = {
+    cards,
+    loaded,
+    getCard,
+    async addCard(input) {
+      const card = createCard(input, randomUUID());
+      await repo.save(card);
+      return card;
+    },
+    async updateCard(id, changes) {
+      const card = mustGet(id);
+      await repo.save({ ...card, ...changes, updatedAt: new Date().toISOString() });
+    },
+    async setStatus(id, status) {
+      const card = mustGet(id);
+      await repo.save({ ...card, status, updatedAt: new Date().toISOString() });
+    },
+    async recordUsage(id, amount, note) {
+      const card = mustGet(id);
+      await repo.save(addUsage(card, { id: randomUUID(), at: new Date().toISOString(), amount, note }));
+    },
+    async removeCard(id) {
+      await repo.remove(id);
+    },
+  };
+
+  return <CardsContext.Provider value={api}>{children}</CardsContext.Provider>;
+}
+
+export function useCards(): CardsApi {
+  const ctx = useContext(CardsContext);
+  if (!ctx) throw new Error('useCards must be used inside <CardsProvider>');
+  return ctx;
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@gifty/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gifty card model, expiry and balance logic shared by the app and the Gmail sync",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
