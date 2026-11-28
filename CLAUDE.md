@@ -65,5 +65,9 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
    (`npx expo run:android`) → Android Studio + JDK 17 on the owner's PC.
 4. Phase 2 SMS (local Expo module in Kotlin), Phase 3 Gmail (Apps Script via clasp).
 
-Still waiting on the owner for: app language preference, currencies, reminder days, phone models,
+Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
+One UI, Android 13+ → modern BiometricPrompt; Samsung's "restricted settings" applies to sideloaded
+SMS access in Phase 2.
+
+Still waiting on the owner for: app language preference, currencies, reminder days,
 usual vendors, and real sample messages in `samples/`.
