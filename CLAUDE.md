@@ -40,6 +40,9 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 - **bwip-js:** import from `bwip-js/generic` (the RN build needs react-zlib-js). Don't pass
   `height` for QR codes — `height: undefined` throws.
 - Dates: expiry is a calendar day `YYYY-MM-DD` in local time; use helpers in `packages/core/src/dates.ts`.
+- **Root `.gitignore` private-data rules must be anchored** (`/data/`, not `data/`) — the bare rule
+  once silently ignored `apps/mobile/src/data` and the repository files never got committed.
+  Run `git status` after adding a new folder.
 - Storage goes through `CardRepository` (`apps/mobile/src/data`). Phase 1 = `LocalCardRepository`
   (expo-sqlite kv-store). Firestore will be another implementation; screens shouldn't change.
 
@@ -49,11 +52,14 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
   full-screen register view at max brightness, redeem link, partial usage + history, used/archive,
   edit/delete); add by hand or by pasting a message (parser); local expiry reminders 30/7/1 days;
   Hebrew/English UI; Firestore rules; 22 unit tests.
+- Branch `feature/app-lock` (on top of phase-1, pushed): fingerprint/PIN lock on start and after
+  60 s in background (`src/state/AppLock.tsx`, timing in `packages/core/src/lock.ts`), Settings
+  screen with an on/off switch (turning it off needs auth). On by default.
 - Not yet verified on a real phone/emulator. `expo lint` not set up yet.
 
 ## Next
 1. Owner tries Phase 1 in Expo Go; fix what comes up.
-2. Remaining Phase 1: fingerprint app lock (expo-local-authentication).
+2. Phase 1 is feature-complete once `feature/app-lock` is merged. `expo lint` still to set up.
 3. Firebase: owner creates the Spark project (package `io.github.omrilidor.gifty`), then add
    Google sign-in, household + invite-code pairing, `FirestoreCardRepository`. Needs a dev build
    (`npx expo run:android`) → Android Studio + JDK 17 on the owner's PC.

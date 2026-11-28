@@ -83,6 +83,14 @@ const en = {
   reminderWhenTomorrow: 'tomorrow',
   reminderChannel: 'Expiry reminders',
   notFound: 'Card not found',
+  settings: 'Settings',
+  appLock: 'Lock with fingerprint',
+  appLockHint: 'Ask for your fingerprint (or phone PIN) when opening Gifty and after a minute away.',
+  appLockUnavailable: 'Set up a fingerprint or screen lock in the phone settings to use this.',
+  lockTitle: 'Gifty is locked',
+  lockPrompt: 'Unlock Gifty',
+  lockFailed: 'Not recognised. Try again.',
+  unlock: 'Unlock',
 };
 
 export type StringKey = keyof typeof en;
@@ -170,6 +178,14 @@ const he: Record<StringKey, string> = {
   reminderWhenTomorrow: 'מחר',
   reminderChannel: 'תזכורות תפוגה',
   notFound: 'הכרטיס לא נמצא',
+  settings: 'הגדרות',
+  appLock: 'נעילה בטביעת אצבע',
+  appLockHint: 'בקשת טביעת אצבע (או קוד הטלפון) בפתיחת גיפטי ואחרי דקה מחוץ לאפליקציה.',
+  appLockUnavailable: 'כדי להשתמש בזה צריך להגדיר טביעת אצבע או נעילת מסך בהגדרות הטלפון.',
+  lockTitle: 'גיפטי נעול',
+  lockPrompt: 'פתיחת גיפטי',
+  lockFailed: 'לא זוהה. נסו שוב.',
+  unlock: 'פתיחה',
 };
 
 const dictionaries = { en, he };
