@@ -11,4 +11,4 @@ A shared gift card wallet for two Android phones.
 
 ## Status
 
-Planning. The development plan and tech stack come next.
+Planning. See the [development plan](docs/DEV_PLAN.md).

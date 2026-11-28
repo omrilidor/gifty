@@ -177,3 +177,7 @@ exports/
 backups/
 *.db
 *.sqlite
+# Real gift card emails/SMS used for local parser testing
+samples/
+# Per-user Apps Script binding
+.clasp.json
