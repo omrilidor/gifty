@@ -1,0 +1,63 @@
+# Gifty — notes for Claude
+
+Shared gift card wallet for a couple's two Android phones. Cards come from
+Gmail and SMS, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
+
+## Ground rules
+- **Top priority: $0.** No paid services, no credit card (Firebase Spark only — no Cloud
+  Functions, no Cloud Storage; no Play Store).
+- **This repo is public.** Never commit real gift card codes, real messages, emails, keys,
+  `google-services.json`, keystores or `.env` files. Real samples go in `samples/` (git-ignored).
+  Test fixtures must be synthetic.
+- **Always work on a feature branch** (`feature/<topic>`), never commit to `main`. Push the
+  branch; the owner merges.
+- Android only. App is sideloaded (USB/ADB), not published.
+
+## Layout
+- `apps/mobile` — Expo SDK 58 app (expo-router, routes in `src/app/`). Read `apps/mobile/AGENTS.md`:
+  Expo APIs change every SDK — check installed `.d.ts` / versioned docs, don't trust memory.
+- `packages/core` — card model, expiry/balance/reminder logic (pure TS, vitest).
+- `packages/parser` — extracts card fields from SMS/email text (pure TS, vitest). Shared with the
+  future Gmail Apps Script.
+- `firebase/firestore.rules` — households / invites / cards rules (not yet tested in the emulator).
+
+Workspace packages export raw TypeScript (`main: src/index.ts`); Metro and vitest consume it directly.
+
+## Commands (repo root)
+```sh
+npm install
+npm test                       # core + parser tests
+npm run typecheck
+npm run mobile                 # Expo dev server (Expo Go works for Phase 1)
+cd apps/mobile && npx expo-doctor
+cd apps/mobile && npx expo export --platform android --output-dir <tmp>   # proves the bundle builds
+```
+Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
+
+## Gotchas already hit
+- **React must be exactly 19.3.0** (pinned via root `overrides`). React Native refuses a React
+  version that differs from its renderer; expo-doctor flags duplicates.
+- **bwip-js:** import from `bwip-js/generic` (the RN build needs react-zlib-js). Don't pass
+  `height` for QR codes — `height: undefined` throws.
+- Dates: expiry is a calendar day `YYYY-MM-DD` in local time; use helpers in `packages/core/src/dates.ts`.
+- Storage goes through `CardRepository` (`apps/mobile/src/data`). Phase 1 = `LocalCardRepository`
+  (expo-sqlite kv-store). Firestore will be another implementation; screens shouldn't change.
+
+## Status (2026-11-28)
+Branch `feature/phase-1-wallet` (pushed, not merged):
+- Done: wallet list sorted by expiry + filters + totals; card detail (copy code/PIN, barcode/QR,
+  full-screen register view at max brightness, redeem link, partial usage + history, used/archive,
+  edit/delete); add by hand or by pasting a message (parser); local expiry reminders 30/7/1 days;
+  Hebrew/English UI; Firestore rules; 22 unit tests.
+- Not yet verified on a real phone/emulator. `expo lint` not set up yet.
+
+## Next
+1. Owner tries Phase 1 in Expo Go; fix what comes up.
+2. Remaining Phase 1: fingerprint app lock (expo-local-authentication).
+3. Firebase: owner creates the Spark project (package `io.github.omrilidor.gifty`), then add
+   Google sign-in, household + invite-code pairing, `FirestoreCardRepository`. Needs a dev build
+   (`npx expo run:android`) → Android Studio + JDK 17 on the owner's PC.
+4. Phase 2 SMS (local Expo module in Kotlin), Phase 3 Gmail (Apps Script via clasp).
+
+Still waiting on the owner for: app language preference, currencies, reminder days, phone models,
+usual vendors, and real sample messages in `samples/`.
