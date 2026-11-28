@@ -66,6 +66,7 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
 - Branch `feature/app-lock` (on top of phase-1, pushed): lock using the phone's own unlock method (fingerprint, PIN or pattern) on start and after
   60 s in background (`src/state/AppLock.tsx`, timing in `packages/core/src/lock.ts`), Settings
   screen with an on/off switch (turning it off needs auth). On by default.
+- Branches phase-1, app-lock, feedback-round-1 merged to main (PR #1). Cards are NIS only (no currency picker).
 - Owner tested in Expo Go on 2026-11-28: list/expiry/redeem link/usage/lock/persistence all work.
 - Branch `feature/feedback-round-1` (on top of app-lock, pushed): totals header removed; cards have
   `places[]` + wallet search (`matchesSearch`); parser much better at free Hebrew text (store after
@@ -89,5 +90,6 @@ Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife
 One UI, Android 13+ → modern BiometricPrompt; Samsung's "restricted settings" applies to sideloaded
 SMS access in Phase 2.
 
-Still waiting on the owner for: app language preference, currencies, reminder days,
+Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK.
+Still waiting on the owner for: app language preference,
 usual vendors, and real sample messages in `samples/`.
