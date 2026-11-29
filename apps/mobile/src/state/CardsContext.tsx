@@ -30,15 +30,15 @@ export function CardsProvider({ children, repository }: { children: ReactNode; r
   const cardsRef = useRef(cards);
   cardsRef.current = cards;
 
-  useEffect(
-    () =>
-      repo.subscribe((next) => {
-        setCards(next);
-        setLoaded(true);
-        void syncReminders(next).catch(() => undefined);
-      }),
-    [repo],
-  );
+  useEffect(() => {
+    // Switching between this phone's cards and the household's: don't show the old list meanwhile.
+    setLoaded(false);
+    return repo.subscribe((next) => {
+      setCards(next);
+      setLoaded(true);
+      void syncReminders(next).catch(() => undefined);
+    });
+  }, [repo]);
 
   const getCard = useCallback((id: string) => cards.find((c) => c.id === id), [cards]);
 

@@ -57,13 +57,21 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 - **Native Android build (Windows):** `JAVA_HOME` = Android Studio's `jbr`, SDK in
   `%LOCALAPPDATA%\Android\Sdk` (adb at `platform-tools\adb.exe`, not on PATH). The default CMake 3.22
   ships Ninja 1.10, which fails with "Filename longer than 260 characters" (gesture-handler codegen)
-  even with Windows long paths on. Fix: CMake 3.31.6 (Ninja 1.12) installed in the SDK, and
-  `apps/mobile/android/local.properties` has `cmake.dir=C:/Users/10/AppData/Local/Android/Sdk/cmake/3.31.6`
-  (forward slashes). `android/` is generated and git-ignored: re-create `local.properties` after
-  `expo prebuild --clean`. Build: `npx expo run:android --no-bundler` (~7 min warm); then serve JS with
-  `npx expo start` + `adb reverse tcp:8081 tcp:8081`.
-- Storage goes through `CardRepository` (`apps/mobile/src/data`). Phase 1 = `LocalCardRepository`
-  (expo-sqlite kv-store). Firestore will be another implementation; screens shouldn't change.
+  even with Windows long paths on. Fix: CMake 3.31.6 (Ninja 1.12) installed in the SDK; the config
+  plugin `apps/mobile/plugins/withNewerCmake.js` writes `cmake.dir` into `android/local.properties`
+  on every prebuild (prebuild deletes that file). Build: `npx expo run:android --no-bundler` (~7 min
+  warm); then serve JS with `npx expo start` + `adb reverse tcp:8081 tcp:8081` (the reverse is lost
+  whenever the cable is replugged → red "Unable to load script" screen). After installing packages,
+  bundle with `--clear` (stale Metro cache gave "Unable to resolve @gifty/core").
+- Storage goes through `CardRepository` (`apps/mobile/src/data`): `LocalCardRepository` (expo-sqlite
+  kv-store, this phone only) or `FirestoreCardRepository` (household, chosen in `_layout.tsx` when
+  signed in and paired). Screens don't know which.
+- **Firebase config:** `app.config.js` reads the private `google-services.json` (git-ignored) and
+  puts the web OAuth client ID into `extra.googleWebClientId`. No file → Firebase plugins dropped and
+  sharing shows as unavailable. Firebase modules are `require`d lazily in `state/Account.tsx`.
+  Firestore writes are fire-and-forget (the promise only settles when the server acks, so awaiting it
+  hangs offline). Google sign-in needs each signing key's SHA-1 in Firebase; the debug build uses
+  RN's public debug keystore (`5E:8F:16:…:F6:25`), so a standalone build needs its own keystore.
 
 ## Status (2026-11-28)
 Branch `feature/phase-1-wallet` (pushed, not merged):
@@ -86,12 +94,20 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
   vendor-specific tweaks need real pages saved in `samples/`.
 - `expo lint` not set up yet.
 
+- 2026-11-29: owner created the Firebase Spark project (Google sign-in, Firestore me-west1, Android
+  app registered; `google-services.json` in `apps/mobile/`). Android Studio installed; the debug
+  build runs on the Note20 over USB (`feature/dev-build`, on top of `feature/nis-only`).
+- Branch `feature/firebase-sync` (on top of dev-build): Google sign-in, household create / invite
+  code (`packages/core/src/household.ts`) / join, `FirestoreCardRepository`, one-time upload of the
+  phone's local cards into the household (`data/migrate.ts`, local copy kept), Settings → "Share
+  with your partner". Typechecks and bundles; NOT yet tried on a phone.
+
 ## Next
-1. Owner tries Phase 1 in Expo Go; fix what comes up.
-2. Phase 1 is feature-complete once `feature/app-lock` is merged. `expo lint` still to set up.
-3. Firebase: owner creates the Spark project (package `io.github.omrilidor.gifty`), then add
-   Google sign-in, household + invite-code pairing, `FirestoreCardRepository`. Needs a dev build
-   (`npx expo run:android`) → Android Studio + JDK 17 on the owner's PC.
+1. Owner: add the debug SHA-1 in Firebase, re-download `google-services.json`, publish
+   `firebase/firestore.rules` in the console (Firestore → Rules). Then install the build, sign in,
+   create the household on the Note20, join from the S23.
+2. Standalone build (own release keystore + its SHA-1 in Firebase) so the S23 doesn't need the PC.
+3. `expo lint`; Firestore rules tests in the emulator.
 4. Phase 2 SMS (local Expo module in Kotlin), Phase 3 Gmail (Apps Script via clasp).
 
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
