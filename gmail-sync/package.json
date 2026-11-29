@@ -1,0 +1,21 @@
+{
+  "name": "@gifty/gmail-sync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gmail import for Gifty: a Google Apps Script that adds gift card emails to the app's review list",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gifty/core": "*",
+    "@gifty/parser": "*"
+  },
+  "devDependencies": {
+    "@types/google-apps-script": "^2.0.18",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
