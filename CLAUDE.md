@@ -54,6 +54,14 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   anything containing backslashes.
 - Known store names are shown in the app's language (`displayName(vendor, lang)`); pass `lang` to
   `parseGiftMessage` / `parseGiftPage`.
+- **Native Android build (Windows):** `JAVA_HOME` = Android Studio's `jbr`, SDK in
+  `%LOCALAPPDATA%\Android\Sdk` (adb at `platform-tools\adb.exe`, not on PATH). The default CMake 3.22
+  ships Ninja 1.10, which fails with "Filename longer than 260 characters" (gesture-handler codegen)
+  even with Windows long paths on. Fix: CMake 3.31.6 (Ninja 1.12) installed in the SDK, and
+  `apps/mobile/android/local.properties` has `cmake.dir=C:/Users/10/AppData/Local/Android/Sdk/cmake/3.31.6`
+  (forward slashes). `android/` is generated and git-ignored: re-create `local.properties` after
+  `expo prebuild --clean`. Build: `npx expo run:android --no-bundler` (~7 min warm); then serve JS with
+  `npx expo start` + `adb reverse tcp:8081 tcp:8081`.
 - Storage goes through `CardRepository` (`apps/mobile/src/data`). Phase 1 = `LocalCardRepository`
   (expo-sqlite kv-store). Firestore will be another implementation; screens shouldn't change.
 
