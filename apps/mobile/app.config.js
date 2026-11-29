@@ -33,6 +33,7 @@ module.exports = ({ config }) => {
     plugins: [
       ...(hasFirebase ? [...config.plugins, './plugins/withFirebaseBom'] : config.plugins.filter((p) => !firebasePlugins.includes(p))),
       './plugins/withNewerCmake',
+      './plugins/withReleaseSigning',
     ],
     extra: {
       ...config.extra,
