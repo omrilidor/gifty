@@ -19,7 +19,8 @@ incoming Gmail (no SMS reading: owner decision, security) or are added by hand, 
 - `packages/core` — card model, expiry/balance/reminder logic (pure TS, vitest).
 - `packages/parser` — extracts card fields from email / pasted text (pure TS, vitest). Shared with the
   future Gmail Apps Script.
-- `firebase/firestore.rules` — households / invites / cards rules (not yet tested in the emulator).
+- `firebase/` — `firestore.rules` (households / invites / cards) + `tests/rules.test.ts` (16 emulator
+  tests, project `demo-gifty`, no login). Rules changes must be published by hand in the console.
 
 Workspace packages export raw TypeScript (`main: src/index.ts`); Metro and vitest consume it directly.
 
@@ -28,6 +29,8 @@ Workspace packages export raw TypeScript (`main: src/index.ts`); Metro and vites
 npm install
 npm test                       # core + parser tests
 npm run typecheck
+npm run lint                   # expo lint (eslint-config-expo)
+npm run test:rules             # Firestore rules vs the local emulator; needs Java: JAVA_HOME = Android Studio's jbr, its bin on PATH
 npm run mobile                 # Expo dev server (Expo Go works for Phase 1)
 cd apps/mobile && npx expo-doctor
 cd apps/mobile && npx expo export --platform android --output-dir <tmp>   # proves the bundle builds
@@ -101,7 +104,6 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
   `parseGiftPage` (`packages/parser/src/page.ts`) turns it into fields. Runs automatically when a
   pasted message has a link, or via "Fill in from the link". Not yet tried on real gift pages —
   vendor-specific tweaks need real pages saved in `samples/`.
-- `expo lint` not set up yet.
 
 - 2026-11-29: owner created the Firebase Spark project (Google sign-in, Firestore me-west1, Android
   app registered; `google-services.json` in `apps/mobile/`). Android Studio installed; the debug
@@ -114,7 +116,7 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
 
 ## Next
 1. Merge `feature/firebase-sync` (contains nis-only + dev-build). User guide: `docs/USER_GUIDE.md`.
-2. `expo lint`; Firestore rules tests in the emulator.
+2. Branch `feature/lint-and-rules-tests`: expo lint set up (clean), 16 rules tests pass. PR open.
 3. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
    Phase 2 SMS is dropped: never add SMS permissions.
 

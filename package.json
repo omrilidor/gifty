@@ -3,13 +3,15 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "firebase"
   ],
   "scripts": {
     "mobile": "npm run start -w mobile",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint -w mobile"
+    "lint": "npm run lint -w mobile",
+    "test:rules": "npm run test:rules -w @gifty/firebase"
   },
   "devDependencies": {},
   "overrides": {
