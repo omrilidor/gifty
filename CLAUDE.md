@@ -72,6 +72,8 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   Firestore writes are fire-and-forget (the promise only settles when the server acks, so awaiting it
   hangs offline). Google sign-in needs each signing key's SHA-1 in Firebase; the debug build uses
   RN's public debug keystore (`5E:8F:16:…:F6:25`), so a standalone build needs its own keystore.
+- **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
+  compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
 ## Status (2026-11-28)
 Branch `feature/phase-1-wallet` (pushed, not merged):
