@@ -109,15 +109,13 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
 - Branch `feature/firebase-sync` (on top of dev-build): Google sign-in, household create / invite
   code (`packages/core/src/household.ts`) / join, `FirestoreCardRepository`, one-time upload of the
   phone's local cards into the household (`data/migrate.ts`, local copy kept), Settings → "Share
-  with your partner". Typechecks and bundles; NOT yet tried on a phone.
+  with your partner". 2026-11-29: both phones run the signed release APK, signed in and
+  synced (owner's test build replaced; its "crash" was the red Metro screen).
 
 ## Next
-1. Owner: add the debug SHA-1 in Firebase, re-download `google-services.json`, publish
-   `firebase/firestore.rules` in the console (Firestore → Rules). Then install the build, sign in,
-   create the household on the Note20, join from the S23.
-2. Standalone build (own release keystore + its SHA-1 in Firebase) so the S23 doesn't need the PC.
-3. `expo lint`; Firestore rules tests in the emulator.
-4. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
+1. Merge `feature/firebase-sync` (contains nis-only + dev-build). User guide: `docs/USER_GUIDE.md`.
+2. `expo lint`; Firestore rules tests in the emulator.
+3. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
    Phase 2 SMS is dropped: never add SMS permissions.
 
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
