@@ -72,6 +72,13 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   Firestore writes are fire-and-forget (the promise only settles when the server acks, so awaiting it
   hangs offline). Google sign-in needs each signing key's SHA-1 in Firebase; the debug build uses
   RN's public debug keystore (`5E:8F:16:…:F6:25`), so a standalone build needs its own keystore.
+- **Release build:** `plugins/withReleaseSigning.js` signs with the key named in
+  `~/.gradle/gradle.properties` (`GIFTY_RELEASE_*`; keystore in `C:/Users/10/.gifty/`, outside the
+  repo; release SHA-1 `21:9A:ED:…:CA:05` registered in Firebase). Build:
+  `cd apps/mobile/android && gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
+  (~15 min) → `app/build/outputs/apk/release/app-release.apk`, sideloaded as `Gifty.apk`. Debug and
+  release have different signatures: switching a phone between them needs an uninstall. Stop Metro
+  before `expo prebuild` (its file watcher locks `android/` → EBUSY).
 - **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
   compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
