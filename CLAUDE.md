@@ -1,7 +1,7 @@
 # Gifty — notes for Claude
 
 Shared gift card wallet for a couple's two Android phones. Cards come from
-Gmail and SMS, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
+incoming Gmail (no SMS reading: owner decision, security) or are added by hand, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
 
 ## Ground rules
 - **Top priority: $0.** No paid services, no credit card (Firebase Spark only — no Cloud
@@ -17,7 +17,7 @@ Gmail and SMS, are sorted by expiry, and are used from the app. Full plan: `docs
 - `apps/mobile` — Expo SDK 58 app (expo-router, routes in `src/app/`). Read `apps/mobile/AGENTS.md`:
   Expo APIs change every SDK — check installed `.d.ts` / versioned docs, don't trust memory.
 - `packages/core` — card model, expiry/balance/reminder logic (pure TS, vitest).
-- `packages/parser` — extracts card fields from SMS/email text (pure TS, vitest). Shared with the
+- `packages/parser` — extracts card fields from email / pasted text (pure TS, vitest). Shared with the
   future Gmail Apps Script.
 - `firebase/firestore.rules` — households / invites / cards rules (not yet tested in the emulator).
 
@@ -54,8 +54,33 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   anything containing backslashes.
 - Known store names are shown in the app's language (`displayName(vendor, lang)`); pass `lang` to
   `parseGiftMessage` / `parseGiftPage`.
-- Storage goes through `CardRepository` (`apps/mobile/src/data`). Phase 1 = `LocalCardRepository`
-  (expo-sqlite kv-store). Firestore will be another implementation; screens shouldn't change.
+- **Native Android build (Windows):** `JAVA_HOME` = Android Studio's `jbr`, SDK in
+  `%LOCALAPPDATA%\Android\Sdk` (adb at `platform-tools\adb.exe`, not on PATH). The default CMake 3.22
+  ships Ninja 1.10, which fails with "Filename longer than 260 characters" (gesture-handler codegen)
+  even with Windows long paths on. Fix: CMake 3.31.6 (Ninja 1.12) installed in the SDK; the config
+  plugin `apps/mobile/plugins/withNewerCmake.js` writes `cmake.dir` into `android/local.properties`
+  on every prebuild (prebuild deletes that file). Build: `npx expo run:android --no-bundler` (~7 min
+  warm); then serve JS with `npx expo start` + `adb reverse tcp:8081 tcp:8081` (the reverse is lost
+  whenever the cable is replugged → red "Unable to load script" screen). After installing packages,
+  bundle with `--clear` (stale Metro cache gave "Unable to resolve @gifty/core").
+- Storage goes through `CardRepository` (`apps/mobile/src/data`): `LocalCardRepository` (expo-sqlite
+  kv-store, this phone only) or `FirestoreCardRepository` (household, chosen in `_layout.tsx` when
+  signed in and paired). Screens don't know which.
+- **Firebase config:** `app.config.js` reads the private `google-services.json` (git-ignored) and
+  puts the web OAuth client ID into `extra.googleWebClientId`. No file → Firebase plugins dropped and
+  sharing shows as unavailable. Firebase modules are `require`d lazily in `state/Account.tsx`.
+  Firestore writes are fire-and-forget (the promise only settles when the server acks, so awaiting it
+  hangs offline). Google sign-in needs each signing key's SHA-1 in Firebase; the debug build uses
+  RN's public debug keystore (`5E:8F:16:…:F6:25`), so a standalone build needs its own keystore.
+- **Release build:** `plugins/withReleaseSigning.js` signs with the key named in
+  `~/.gradle/gradle.properties` (`GIFTY_RELEASE_*`; keystore in `C:/Users/10/.gifty/`, outside the
+  repo; release SHA-1 `21:9A:ED:…:CA:05` registered in Firebase). Build:
+  `cd apps/mobile/android && gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
+  (~15 min) → `app/build/outputs/apk/release/app-release.apk`, sideloaded as `Gifty.apk`. Debug and
+  release have different signatures: switching a phone between them needs an uninstall. Stop Metro
+  before `expo prebuild` (its file watcher locks `android/` → EBUSY).
+- **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
+  compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
 ## Status (2026-11-28)
 Branch `feature/phase-1-wallet` (pushed, not merged):
@@ -66,6 +91,7 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
 - Branch `feature/app-lock` (on top of phase-1, pushed): lock using the phone's own unlock method (fingerprint, PIN or pattern) on start and after
   60 s in background (`src/state/AppLock.tsx`, timing in `packages/core/src/lock.ts`), Settings
   screen with an on/off switch (turning it off needs auth). On by default.
+- Branches phase-1, app-lock, feedback-round-1 merged to main (PR #1). Cards are NIS only (no currency picker).
 - Owner tested in Expo Go on 2026-11-28: list/expiry/redeem link/usage/lock/persistence all work.
 - Branch `feature/feedback-round-1` (on top of app-lock, pushed): totals header removed; cards have
   `places[]` + wallet search (`matchesSearch`); parser much better at free Hebrew text (store after
@@ -77,17 +103,25 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
   vendor-specific tweaks need real pages saved in `samples/`.
 - `expo lint` not set up yet.
 
+- 2026-11-29: owner created the Firebase Spark project (Google sign-in, Firestore me-west1, Android
+  app registered; `google-services.json` in `apps/mobile/`). Android Studio installed; the debug
+  build runs on the Note20 over USB (`feature/dev-build`, on top of `feature/nis-only`).
+- Branch `feature/firebase-sync` (on top of dev-build): Google sign-in, household create / invite
+  code (`packages/core/src/household.ts`) / join, `FirestoreCardRepository`, one-time upload of the
+  phone's local cards into the household (`data/migrate.ts`, local copy kept), Settings → "Share
+  with your partner". 2026-11-29: both phones run the signed release APK, signed in and
+  synced (owner's test build replaced; its "crash" was the red Metro screen).
+
 ## Next
-1. Owner tries Phase 1 in Expo Go; fix what comes up.
-2. Phase 1 is feature-complete once `feature/app-lock` is merged. `expo lint` still to set up.
-3. Firebase: owner creates the Spark project (package `io.github.omrilidor.gifty`), then add
-   Google sign-in, household + invite-code pairing, `FirestoreCardRepository`. Needs a dev build
-   (`npx expo run:android`) → Android Studio + JDK 17 on the owner's PC.
-4. Phase 2 SMS (local Expo module in Kotlin), Phase 3 Gmail (Apps Script via clasp).
+1. Merge `feature/firebase-sync` (contains nis-only + dev-build). User guide: `docs/USER_GUIDE.md`.
+2. `expo lint`; Firestore rules tests in the emulator.
+3. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
+   Phase 2 SMS is dropped: never add SMS permissions.
 
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
-One UI, Android 13+ → modern BiometricPrompt; Samsung's "restricted settings" applies to sideloaded
-SMS access in Phase 2.
+One UI, Android 13+ → modern BiometricPrompt.
 
-Still waiting on the owner for: app language preference, currencies, reminder days,
+Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
+no SMS reading (security), Gmail import reads incoming mail only.
+Still waiting on the owner for: app language preference,
 usual vendors, and real sample messages in `samples/`.

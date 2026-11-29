@@ -20,7 +20,6 @@ import { space, useTheme } from '../lib/theme';
 import { LinkReader } from './LinkReader';
 import { Button, Card, Chip, Field, Input } from './ui';
 
-const CURRENCIES = ['ILS', 'USD', 'EUR'];
 
 const BARCODE_LABEL: Record<BarcodeFormat, StringKey> = {
   none: 'barcodeNone',
@@ -95,7 +94,8 @@ export function CardForm({
         code: f.code ?? prev.code,
         pin: f.pin ?? prev.pin,
         amount: f.amount !== undefined ? String(f.amount) : prev.amount,
-        currency: f.currency ?? prev.currency,
+        // All cards are in shekels; a "$" in a message is ignored.
+        currency: prev.currency,
         expiresOn: f.expiresOn ?? prev.expiresOn,
         redeemUrl: f.redeemUrl ?? prev.redeemUrl,
         barcodeFormat: prev.barcodeFormat === 'none' && f.code ? 'code128' : prev.barcodeFormat,
@@ -235,13 +235,6 @@ export function CardForm({
 
         <Field label={t('amount')}>
           <Input value={form.amount} onChangeText={(v) => set('amount', v)} keyboardType="decimal-pad" />
-        </Field>
-        <Field label={t('currency')}>
-          <View style={styles.chips}>
-            {CURRENCIES.map((cur) => (
-              <Chip key={cur} label={cur} selected={form.currency === cur} onPress={() => set('currency', cur)} />
-            ))}
-          </View>
         </Field>
 
         <Field label={t('expiresOn')}>

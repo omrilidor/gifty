@@ -2,7 +2,8 @@ import Storage from 'expo-sqlite/kv-store';
 import type { GiftCard } from '@gifty/core';
 import type { CardRepository, CardsListener } from './repository';
 
-const KEY = 'cards.v1';
+export const LOCAL_CARDS_KEY = 'cards.v1';
+const KEY = LOCAL_CARDS_KEY;
 
 /** Phase 1 storage: all cards as one JSON array in the expo-sqlite key-value store, on this phone only. */
 export class LocalCardRepository implements CardRepository {
