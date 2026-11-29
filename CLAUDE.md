@@ -1,7 +1,7 @@
 # Gifty — notes for Claude
 
 Shared gift card wallet for a couple's two Android phones. Cards come from
-Gmail and SMS, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
+incoming Gmail (no SMS reading: owner decision, security) or are added by hand, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
 
 ## Ground rules
 - **Top priority: $0.** No paid services, no credit card (Firebase Spark only — no Cloud
@@ -17,7 +17,7 @@ Gmail and SMS, are sorted by expiry, and are used from the app. Full plan: `docs
 - `apps/mobile` — Expo SDK 58 app (expo-router, routes in `src/app/`). Read `apps/mobile/AGENTS.md`:
   Expo APIs change every SDK — check installed `.d.ts` / versioned docs, don't trust memory.
 - `packages/core` — card model, expiry/balance/reminder logic (pure TS, vitest).
-- `packages/parser` — extracts card fields from SMS/email text (pure TS, vitest). Shared with the
+- `packages/parser` — extracts card fields from email / pasted text (pure TS, vitest). Shared with the
   future Gmail Apps Script.
 - `firebase/firestore.rules` — households / invites / cards rules (not yet tested in the emulator).
 
@@ -117,12 +117,13 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
    create the household on the Note20, join from the S23.
 2. Standalone build (own release keystore + its SHA-1 in Firebase) so the S23 doesn't need the PC.
 3. `expo lint`; Firestore rules tests in the emulator.
-4. Phase 2 SMS (local Expo module in Kotlin), Phase 3 Gmail (Apps Script via clasp).
+4. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
+   Phase 2 SMS is dropped: never add SMS permissions.
 
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
-One UI, Android 13+ → modern BiometricPrompt; Samsung's "restricted settings" applies to sideloaded
-SMS access in Phase 2.
+One UI, Android 13+ → modern BiometricPrompt.
 
-Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK.
+Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
+no SMS reading (security), Gmail import reads incoming mail only.
 Still waiting on the owner for: app language preference,
 usual vendors, and real sample messages in `samples/`.
