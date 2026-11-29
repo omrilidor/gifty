@@ -19,6 +19,11 @@ incoming Gmail (no SMS reading: owner decision, security) or are added by hand, 
 - `packages/core` — card model, expiry/balance/reminder logic (pure TS, vitest).
 - `packages/parser` — extracts card fields from email / pasted text (pure TS, vitest). Shared with the
   future Gmail Apps Script.
+- `gmail-sync` — Gmail import (Apps Script, TS bundled by esbuild into the committed `dist/Code.gs`;
+  users paste it, no clasp). Reads received mail only (`in:inbox -from:me`, gmail.readonly), writes
+  `households/{id}/inbox/{gmailId}` via Firestore REST with `ScriptApp.getOAuthToken()` +
+  `X-Goog-User-Project` (needs IAM Cloud Datastore User + Service Usage Consumer for non-owners).
+  Pure logic in `src/mail.ts` (vitest). Setup: `docs/GMAIL_IMPORT.md`. Rebuild after parser changes.
 - `firebase/` — `firestore.rules` (households / invites / cards) + `tests/rules.test.ts` (16 emulator
   tests, project `demo-gifty`, no login). Rules changes must be published by hand in the console.
 
@@ -30,6 +35,7 @@ npm install
 npm test                       # core + parser tests
 npm run typecheck
 npm run lint                   # expo lint (eslint-config-expo)
+npm run build:gmail            # regenerate gmail-sync/dist (commit it)
 npm run test:rules             # Firestore rules vs the local emulator; needs Java: JAVA_HOME = Android Studio's jbr, its bin on PATH
 npm run mobile                 # Expo dev server (Expo Go works for Phase 1)
 cd apps/mobile && npx expo-doctor
@@ -114,11 +120,16 @@ Branch `feature/phase-1-wallet` (pushed, not merged):
   with your partner". 2026-11-29: both phones run the signed release APK, signed in and
   synced (owner's test build replaced; its "crash" was the red Metro screen).
 
+- PRs #2 (sharing, release build, guide) and #3 (lint, rules tests) merged 2026-11-29.
+- Branch `feature/gmail-import`: parser fixes from real samples (MM/YY expiry, קוד אימות = PIN, no
+  header dates), `gmail-sync`, "From Gmail" review list in the app (`state/Inbox.tsx`, `app/inbox.tsx`,
+  Settings → Gmail import copies Config.gs), inbox rules + tests (19). Simulated end-to-end on the
+  real samples with mocked Apps Script; NOT yet run in real Apps Script.
+
 ## Next
-1. Merge `feature/firebase-sync` (contains nis-only + dev-build). User guide: `docs/USER_GUIDE.md`.
-2. Branch `feature/lint-and-rules-tests`: expo lint set up (clean), 16 rules tests pass. PR open.
-3. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
-   Phase 2 SMS is dropped: never add SMS permissions.
+1. Owner: merge `feature/gmail-import`, publish the updated `firestore.rules` (inbox), install the new
+   APK on both phones, then follow docs/GMAIL_IMPORT.md (IAM roles for the wife first).
+2. Phase 2 SMS is dropped: never add SMS permissions.
 
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
 One UI, Android 13+ → modern BiometricPrompt.

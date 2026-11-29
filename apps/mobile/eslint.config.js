@@ -17,7 +17,7 @@ module.exports = defineConfig([
   {
     // Firebase is loaded lazily with require() so a build without google-services.json never
     // touches its native modules (see app.config.js).
-    files: ['src/state/Account.tsx', 'src/app/_layout.tsx'],
+    files: ['src/state/Account.tsx', 'src/state/Inbox.tsx', 'src/app/_layout.tsx', 'src/components/GmailSettings.tsx'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {

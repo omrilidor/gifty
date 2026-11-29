@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { GmailSettings } from '../components/GmailSettings';
 import { SharingSettings } from '../components/SharingSettings';
 import { Card } from '../components/ui';
 import { t } from '../lib/i18n';
@@ -23,6 +24,7 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <SharingSettings />
+      <GmailSettings />
       <Card>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>

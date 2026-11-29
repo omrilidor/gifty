@@ -63,7 +63,12 @@ function createItem(cfg: Config, id: string, item: Omit<InboxItem, 'id'>): boole
   const res = UrlFetchApp.fetch(createUrl(cfg.projectId, `households/${cfg.householdId}/inbox`, id), {
     method: 'post',
     contentType: 'application/json',
-    headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+    headers: {
+      Authorization: `Bearer ${ScriptApp.getOAuthToken()}`,
+      // Count the call against the Gifty Firebase project, not the script's hidden Google Cloud
+      // project (where Firestore isn't turned on).
+      'X-Goog-User-Project': cfg.projectId,
+    },
     payload: JSON.stringify({ fields: toFields(item as unknown as Record<string, unknown>) }),
     muteHttpExceptions: true,
   });
@@ -72,7 +77,8 @@ function createItem(cfg: Config, id: string, item: Omit<InboxItem, 'id'>): boole
   if (code === 409) return false;
   if (code === 403 || code === 401) {
     throw new Error(
-      'Firebase refused the write. This Google account needs the "Cloud Datastore User" role on the Gifty project (docs/GMAIL_IMPORT.md, step 1).',
+      'Firebase refused the write. This Google account needs the "Cloud Datastore User" and "Service Usage Consumer" roles ' +
+        `on the Gifty project (docs/GMAIL_IMPORT.md, step 1). Details: ${res.getContentText().slice(0, 300)}`,
     );
   }
   throw new Error(`Firebase error ${code}: ${res.getContentText().slice(0, 300)}`);

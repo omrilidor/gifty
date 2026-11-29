@@ -9,6 +9,7 @@ import { Chip, Input } from '../components/ui';
 import { t, type StringKey } from '../lib/i18n';
 import { space, useTheme } from '../lib/theme';
 import { useCards } from '../state/CardsContext';
+import { useInbox } from '../state/Inbox';
 
 const FILTERS: { key: CardFilter; label: StringKey }[] = [
   { key: 'active', label: 'filterActive' },
@@ -21,6 +22,7 @@ export default function WalletScreen() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { cards, loaded } = useCards();
+  const inbox = useInbox();
   const [filter, setFilter] = useState<CardFilter>('active');
   const [query, setQuery] = useState('');
   // The day is read per render, so the list is recomputed (and stays right) after midnight.
@@ -41,6 +43,16 @@ export default function WalletScreen() {
         contentContainerStyle={{ padding: space.lg, paddingBottom: 120 + insets.bottom }}
         ListHeaderComponent={
           <View>
+            {inbox.items.length ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/inbox')}
+                style={[styles.inboxBanner, { backgroundColor: c.surfaceAlt, borderColor: c.primary }]}
+              >
+                <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>📬 {t('inboxBanner', { n: inbox.items.length })}</Text>
+                <Text style={{ color: c.primary, fontWeight: '700' }}>{t('inboxReview')}</Text>
+              </Pressable>
+            ) : null}
             {cards.length ? (
               <Input
                 value={query}
@@ -89,6 +101,7 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
+  inboxBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: 12, borderWidth: 1, marginBottom: space.md },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
   empty: { alignItems: 'center', paddingTop: 64, gap: space.sm, paddingHorizontal: space.xl },
   emptyTitle: { fontSize: 18, fontWeight: '700' },

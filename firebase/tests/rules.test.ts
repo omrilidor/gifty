@@ -215,3 +215,34 @@ describe('cards', () => {
     for (const c of bad) await assertFails(setDoc(cardRef(as('alice'), 'bad'), c));
   });
 });
+
+describe('From Gmail review list', () => {
+  const itemRef = (db: Firestore, id = 'gmail1') => doc(db, 'households', HOUSEHOLD, 'inbox', id);
+  const item = { status: 'new', subject: 'קיבלת מתנה', from: 'Gifts (gifts.example)', fields: {}, links: [], snippet: '', sourceHash: 'h', receivedAt: '2026-11-20T10:00:00.000Z' };
+
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'households', HOUSEHOLD), { members: ['alice', 'bob'], createdBy: 'alice' });
+      await setDoc(itemRef(db), item);
+    });
+  });
+
+  it('lets members read the list and mark an item added or dismissed', async () => {
+    await assertSucceeds(getDocs(collection(as('bob'), 'households', HOUSEHOLD, 'inbox')));
+    await assertSucceeds(updateDoc(itemRef(as('alice')), { status: 'added', cardId: 'card9' }));
+    await seed((db) => setDoc(itemRef(db, 'gmail2'), item));
+    await assertSucceeds(updateDoc(itemRef(as('bob'), 'gmail2'), { status: 'dismissed' }));
+  });
+
+  it('keeps the list away from outsiders', async () => {
+    await assertFails(getDoc(itemRef(as('mallory'))));
+    await assertFails(updateDoc(itemRef(as('mallory')), { status: 'dismissed' }));
+  });
+
+  it('only the Gmail script adds items; the app can’t create, delete or rewrite them', async () => {
+    await assertFails(setDoc(itemRef(as('alice'), 'gmail3'), item));
+    await assertFails(deleteDoc(itemRef(as('alice'))));
+    await assertFails(updateDoc(itemRef(as('alice')), { status: 'added', subject: 'changed' }));
+    await assertFails(updateDoc(itemRef(as('alice')), { status: 'new' }));
+  });
+});
