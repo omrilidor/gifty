@@ -31,7 +31,7 @@ module.exports = ({ config }) => {
       ...(hasFirebase ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     },
     plugins: [
-      ...(hasFirebase ? config.plugins : config.plugins.filter((p) => !firebasePlugins.includes(p))),
+      ...(hasFirebase ? [...config.plugins, './plugins/withFirebaseBom'] : config.plugins.filter((p) => !firebasePlugins.includes(p))),
       './plugins/withNewerCmake',
     ],
     extra: {
