@@ -25,20 +25,24 @@ const CardsContext = createContext<CardsApi | null>(null);
 
 export function CardsProvider({ children, repository }: { children: ReactNode; repository?: CardRepository }) {
   const repo = useMemo(() => repository ?? new LocalCardRepository(), [repository]);
-  const [cards, setCards] = useState<GiftCard[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  // Remember which storage the list came from: after switching between this phone's cards and the
+  // household's, the old list isn't shown while the new one loads.
+  const [snapshot, setSnapshot] = useState<{ repo: CardRepository; cards: GiftCard[] } | null>(null);
+  const loaded = snapshot?.repo === repo;
+  const cards = useMemo(() => (loaded ? snapshot.cards : []), [loaded, snapshot]);
   const cardsRef = useRef(cards);
-  cardsRef.current = cards;
-
   useEffect(() => {
-    // Switching between this phone's cards and the household's: don't show the old list meanwhile.
-    setLoaded(false);
-    return repo.subscribe((next) => {
-      setCards(next);
-      setLoaded(true);
-      void syncReminders(next).catch(() => undefined);
-    });
-  }, [repo]);
+    cardsRef.current = cards;
+  }, [cards]);
+
+  useEffect(
+    () =>
+      repo.subscribe((next) => {
+        setSnapshot({ repo, cards: next });
+        void syncReminders(next).catch(() => undefined);
+      }),
+    [repo],
+  );
 
   const getCard = useCallback((id: string) => cards.find((c) => c.id === id), [cards]);
 

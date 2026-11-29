@@ -23,14 +23,15 @@ export default function WalletScreen() {
   const { cards, loaded } = useCards();
   const [filter, setFilter] = useState<CardFilter>('active');
   const [query, setQuery] = useState('');
-  // "Today" is computed per render so the list stays right after midnight.
+  // The day is read per render, so the list is recomputed (and stays right) after midnight.
   const today = new Date();
+  const day = today.toDateString();
   const list = useMemo(() => {
     // "fox" also finds a card saved as "פוקס", and the other way round.
     const vendor = query.trim() ? vendorByName(query.trim()) : undefined;
     const terms = vendor ? [query, ...vendorAliases(vendor)] : [query];
-    return visibleCards(cards, filter, today).filter((card) => terms.some((q) => matchesSearch(card, q)));
-  }, [cards, filter, query, today.toDateString()]);
+    return visibleCards(cards, filter, new Date(day)).filter((card) => terms.some((q) => matchesSearch(card, q)));
+  }, [cards, filter, query, day]);
 
   return (
     <View style={{ flex: 1 }}>

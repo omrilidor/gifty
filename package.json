@@ -8,7 +8,8 @@
   "scripts": {
     "mobile": "npm run start -w mobile",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint -w mobile"
   },
   "devDependencies": {},
   "overrides": {
