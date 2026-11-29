@@ -57,16 +57,18 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const authenticating = useRef(false);
   const backgroundedAt = useRef<number | undefined>(undefined);
   const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
 
   const unlock = useCallback(async () => {
     if (authenticating.current) return;
     authenticating.current = true;
-    setFailed(false);
     try {
       const outcome = await authenticate();
-      if (outcome === 'failed') setFailed(true);
-      else setLocked(false);
+      // State changes only after the prompt answers (not synchronously from the effect that calls this).
+      setFailed(outcome === 'failed');
+      if (outcome !== 'failed') setLocked(false);
     } catch {
       setFailed(true);
     } finally {
@@ -84,6 +86,8 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
 
   // Ask straight away whenever the lock screen appears.
   useEffect(() => {
+    // unlock() only sets state after the fingerprint/PIN prompt answers, not during this effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (locked) void unlock();
   }, [locked, unlock]);
 

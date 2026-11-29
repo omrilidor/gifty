@@ -1,0 +1,17 @@
+{
+  "name": "@gifty/firebase",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Firestore security rules for Gifty and their tests (run against the local emulator)",
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project demo-gifty \"vitest run\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.37.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
