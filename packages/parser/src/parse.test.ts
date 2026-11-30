@@ -159,3 +159,37 @@ describe('helpers', () => {
     expect(a.sourceHash).toBe(b.sourceHash);
   });
 });
+
+describe('layouts seen in real gift emails (synthetic copies)', () => {
+  it('reads a card-style code with a verification code and a month/year expiry', () => {
+    const text =
+      'הקוד למימוש תו קנייה בשווי 150 ₪ - HAPPY CARD הינו:\nקוד: 1111-2222-3333-4444,\nקוד אימות: 987,\nתוקף: 08/29\n\nיש להקליד במסופון את הקוד, התוקף וה-CVV.';
+    const r = parseGiftMessage(text, { source: 'share', now, lang: 'he' });
+    expect(r.fields).toMatchObject({ code: '1111-2222-3333-4444', pin: '987', amount: 150, expiresOn: '2029-08-31' });
+  });
+
+  it('reads "valid until MM/YYYY" as the end of that month', () => {
+    const r = parseGiftMessage('Gift card code QW12-ER34, valid until 02/2028', { source: 'share', now });
+    expect(r.fields.expiresOn).toBe('2028-02-29');
+  });
+
+  it('does not take a "change your choice until" deadline as the expiry', () => {
+    const text = 'שלום, בחירתך נקלטה בהצלחה\nנבחרה המתנה: שובר לעשרות רשתות בשווי 200 ₪\nניתן לשנות את בחירתך עד תאריך 10/06/27 באתר זה';
+    const r = parseGiftMessage(text, { source: 'gmail', now, lang: 'he' });
+    expect(r.fields.amount).toBe(200);
+    expect(r.fields.expiresOn).toBeUndefined();
+  });
+
+  it('ignores the date in a forwarded message header', () => {
+    const text =
+      '---------- Forwarded message ---------\nFrom: Gifts <no-reply@gifts.example>\nDate: Tue, Mar 3, 2026, 10:08\nSubject: קבלת שובר דיגיטלי\nשלום, לקבלת המתנה יש למסור את הקוד שמופיע בלינק: https://gifts.example/u/AbC123';
+    const r = parseGiftMessage(text, { source: 'gmail', now, lang: 'he' });
+    expect(r.fields.expiresOn).toBeUndefined();
+    expect(r.fields.redeemUrl).toBe('https://gifts.example/u/AbC123');
+  });
+
+  it('cuts a plain-text link at its closing bracket', () => {
+    const r = parseGiftMessage('קיבלת מתנה!\nלצפייה במתנה [https://giftcard.gogift.co.il/fake123]', { source: 'gmail', now, lang: 'he' });
+    expect(r.fields.redeemUrl).toBe('https://giftcard.gogift.co.il/fake123');
+  });
+});

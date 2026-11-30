@@ -48,6 +48,18 @@ service cloud.firestore {
         allow read, delete: if isMember(householdId);
         allow create, update: if isMember(householdId) && validCard(request.resource.data);
       }
+
+      // "From Gmail" review list. Items are created only by each member's Gmail script, which
+      // writes with Google credentials (IAM) and so isn't subject to these rules. In the app,
+      // members can only mark an item as added (with the card it became) or dismissed. Items are
+      // never deleted, so the script doesn't add the same email again.
+      match /inbox/{itemId} {
+        allow read: if isMember(householdId);
+        allow update: if isMember(householdId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cardId'])
+          && request.resource.data.status in ['added', 'dismissed'];
+        allow create, delete: if false;
+      }
     }
 
     // Invite codes: anyone signed in may fetch a code they know (the code is the secret),

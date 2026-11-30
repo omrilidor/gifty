@@ -110,6 +110,14 @@ Fill in the fields yourself and tap **Save**. Only **Name** is required.
 | **Barcode type** | Choose **Barcode** or **QR** if the shop scans the code. Gifty draws it from the code |
 | **Received by** / **Notes** | Anything you want to remember |
 
+### From your Gmail, automatically
+
+Once the [Gmail import](GMAIL_IMPORT.md) is set up, gift card emails show up on the main screen as
+**"📬 New from Gmail"** (**חדשים מ-Gmail**). Tap **Review**, then for each one:
+- **Add to wallet** (**הוספה לארנק**): the card form opens already filled in. If the email only had
+  a link, Gifty opens it and fills in the code. Check it and tap **Save**.
+- **Not a gift card** (**זה לא כרטיס מתנה**): hides it.
+
 ---
 
 ## 5. Your wallet (the main screen)
@@ -160,6 +168,8 @@ Tap **⚙️** on the main screen.
 - **Share with your partner**: sign in and share a list (see [section 3](#3-share-one-list-between-two-phones)).
   **Sign out** stops sharing on this phone. It then shows only the cards saved on it, until you
   sign in again.
+- **Gmail import** (**ייבוא מ-Gmail**): copies the settings for the Gmail import
+  ([setup guide](GMAIL_IMPORT.md)).
 - **Lock Gifty** (**נעילת גיפטי**): turns the lock on or off. Turning it off asks you to unlock
   first, so someone holding your unlocked phone can't just switch it off.
 
@@ -171,8 +181,8 @@ Tap **⚙️** on the main screen.
   private Firebase database, which nobody else can read.
 - Gifty **never reads your text messages (SMS)**. You decide what to add by pasting it.
 - When a link is read, your phone opens it just like your browser would. It isn't sent anywhere else.
-- Planned: Gifty will find gift card emails in your Gmail by itself. It will only look at **mail
-  you received**, never mail you sent, and it can only read, never send or delete anything.
+- The [Gmail import](GMAIL_IMPORT.md) only looks at **mail you received**, never mail you sent,
+  and it can only read, never send, change or delete anything.
 - Treat gift card codes like cash: keep the app lock on.
 
 ---

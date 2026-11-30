@@ -19,6 +19,11 @@ incoming Gmail (no SMS reading: owner decision, security) or are added by hand, 
 - `packages/core` — card model, expiry/balance/reminder logic (pure TS, vitest).
 - `packages/parser` — extracts card fields from email / pasted text (pure TS, vitest). Shared with the
   future Gmail Apps Script.
+- `gmail-sync` — Gmail import (Apps Script, TS bundled by esbuild into the committed `dist/Code.gs`;
+  users paste it, no clasp). Reads received mail only (`in:inbox -from:me`, gmail.readonly), writes
+  `households/{id}/inbox/{gmailId}` via Firestore REST with `ScriptApp.getOAuthToken()` +
+  `X-Goog-User-Project` (needs IAM Cloud Datastore User + Service Usage Consumer for non-owners).
+  Pure logic in `src/mail.ts` (vitest). Setup: `docs/GMAIL_IMPORT.md`. Rebuild after parser changes.
 - `firebase/` — `firestore.rules` (households / invites / cards) + `tests/rules.test.ts` (16 emulator
   tests, project `demo-gifty`, no login). Rules changes must be published by hand in the console.
 
@@ -30,6 +35,7 @@ npm install
 npm test                       # core + parser tests
 npm run typecheck
 npm run lint                   # expo lint (eslint-config-expo)
+npm run build:gmail            # regenerate gmail-sync/dist (commit it)
 npm run test:rules             # Firestore rules vs the local emulator; needs Java: JAVA_HOME = Android Studio's jbr, its bin on PATH
 npm run mobile                 # Expo dev server (Expo Go works for Phase 1)
 cd apps/mobile && npx expo-doctor
@@ -85,45 +91,68 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 - **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
   compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
-## Status (2026-11-28)
-Branch `feature/phase-1-wallet` (pushed, not merged):
-- Done: wallet list sorted by expiry + filters + totals; card detail (copy code/PIN, barcode/QR,
-  full-screen register view at max brightness, redeem link, partial usage + history, used/archive,
-  edit/delete); add by hand or by pasting a message (parser); local expiry reminders 30/7/1 days;
-  Hebrew/English UI; Firestore rules; 22 unit tests.
-- Branch `feature/app-lock` (on top of phase-1, pushed): lock using the phone's own unlock method (fingerprint, PIN or pattern) on start and after
-  60 s in background (`src/state/AppLock.tsx`, timing in `packages/core/src/lock.ts`), Settings
-  screen with an on/off switch (turning it off needs auth). On by default.
-- Branches phase-1, app-lock, feedback-round-1 merged to main (PR #1). Cards are NIS only (no currency picker).
-- Owner tested in Expo Go on 2026-11-28: list/expiry/redeem link/usage/lock/persistence all work.
-- Branch `feature/feedback-round-1` (on top of app-lock, pushed): totals header removed; cards have
-  `places[]` + wallet search (`matchesSearch`); parser much better at free Hebrew text (store after
-  ל/למימוש ב, place lists, Hebrew/English month names, ש''ח, amount words, ~40 vendors with
-  whole-word matching); **link reader**: `components/LinkReader.tsx` opens the gift URL in a hidden
-  `react-native-webview` on the phone, collects title/meta/innerText/embedded JSON, and
-  `parseGiftPage` (`packages/parser/src/page.ts`) turns it into fields. Runs automatically when a
-  pasted message has a link, or via "Fill in from the link". Not yet tried on real gift pages —
-  vendor-specific tweaks need real pages saved in `samples/`.
+## Status (2026-11-30) — read this first in a new session
 
-- 2026-11-29: owner created the Firebase Spark project (Google sign-in, Firestore me-west1, Android
-  app registered; `google-services.json` in `apps/mobile/`). Android Studio installed; the debug
-  build runs on the Note20 over USB (`feature/dev-build`, on top of `feature/nis-only`).
-- Branch `feature/firebase-sync` (on top of dev-build): Google sign-in, household create / invite
-  code (`packages/core/src/household.ts`) / join, `FirestoreCardRepository`, one-time upload of the
-  phone's local cards into the household (`data/migrate.ts`, local copy kept), Settings → "Share
-  with your partner". 2026-11-29: both phones run the signed release APK, signed in and
-  synced (owner's test build replaced; its "crash" was the red Metro screen).
+**On `main`** (PRs #1–#3): wallet sorted by expiry, filters, search, places; card screen (copy
+code/PIN, barcode/QR full-screen at max brightness, redeem link, partial use + history,
+used/archive, edit/delete); add by hand, by pasting a message, or from a gift link (hidden WebView
+`components/LinkReader.tsx` + `parseGiftPage`, verified on a real GoGift link on both phones);
+expiry reminders 30/7/1 days; app lock with the phone's own unlock (fingerprint/PIN/pattern, relocks
+after 60 s); Hebrew/English UI; NIS only; Google sign-in + shared household with a 1-day invite code
++ Firestore sync (working on both phones); signed release APK; expo lint; 16+ rules tests;
+`docs/USER_GUIDE.md`.
+
+**Branch `feature/gmail-import`** (pushed, NOT merged, no PR yet): parser fixes from the owner's real
+samples (MM/YY expiry, קוד אימות = PIN, no header/forward dates, links end at `]`); `gmail-sync`
+Apps Script (+ committed `dist/`); "From Gmail" review list in the app (`state/Inbox.tsx`,
+`app/inbox.tsx`, wallet banner, Settings → Gmail import → copies Config.gs); inbox rules + tests (19);
+`docs/GMAIL_IMPORT.md`. Simulated end-to-end on the real samples with mocked Apps Script; **never run
+in real Apps Script yet** — the untested part is the Firestore write permission (IAM roles +
+`X-Goog-User-Project` header). If it fails, the owner will paste the script's error.
+
+**Installed:** the owner's Note20 runs the release APK built from `feature/gmail-import`
+(2026-11-30). The wife's S23 still runs the previous release (owner will send the new `Gifty.apk`
+from the Desktop). Debug/test builds are no longer used on the phones.
 
 ## Next
-1. Merge `feature/firebase-sync` (contains nis-only + dev-build). User guide: `docs/USER_GUIDE.md`.
-2. Branch `feature/lint-and-rules-tests`: expo lint set up (clean), 16 rules tests pass. PR open.
-3. Phase 3 Gmail (Apps Script via clasp), incoming mail only (`in:inbox -from:me`), read-only.
-   Phase 2 SMS is dropped: never add SMS permissions.
+1. **Owner steps (waiting on them):** merge `feature/gmail-import` (they may ask you to do it: open a
+   PR and `gh pr merge`), publish the updated `firebase/firestore.rules` in the Firebase console
+   (adds `inbox`), send the new APK to the wife, then follow `docs/GMAIL_IMPORT.md` — owner does
+   step 1 (IAM roles for the wife), then each of them steps 2–4. Help debug the first real run.
+2. **Open question to the owner:** gift emails already in the wallet are hidden from "From Gmail"
+   (dedupe by sourceHash / redeemUrl / code in `state/Inbox.tsx`). The owner tests with a GoGift
+   gift already in the wallet and expected to see it; offered to show such items as "Already in your
+   wallet" (dismissable) instead. Not answered yet.
+3. Gmail import only searches `in:inbox` — archived gift mail is missed. Owner said "only the
+   incoming part"; ask before widening to `-from:me` without `in:inbox`.
+4. Nice to have: Hebrew version of the user guide (offered, not requested); EAS/OTA updates; Phase 4
+   (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
+5. Phase 2 SMS is dropped: never add SMS permissions.
+
+## How to ship an app update
+1. Code on a `feature/...` branch; `npm run typecheck && npm test && npm run lint`.
+2. If native packages changed: stop Metro, `cd apps/mobile && npx expo prebuild --platform android
+   --no-install` (plugins restore CMake / BoM / signing settings).
+3. `cd apps/mobile/android && gradlew.bat app:assembleRelease -x lint -x test
+   -PreactNativeArchitectures=arm64-v8a` (JAVA_HOME = Android Studio's jbr, ANDROID_HOME =
+   %LOCALAPPDATA%\Android\Sdk). ~3 min warm, ~15 min cold.
+4. Copy `app/build/outputs/apk/release/app-release.apk` to `C:/Users/10/OneDrive/Desktop/Gifty.apk`.
+   If the Note20 is on USB: `adb install -r <apk>` (keeps data). The wife's phone: owner sends the
+   APK by WhatsApp as a Document.
+5. Changed `firestore.rules`? The owner must publish them in the console (no CLI deploy set up).
+6. Changed the parser? `npm run build:gmail` and commit `gmail-sync/dist`; users re-paste Code.gs.
+
+## Private things (never commit, never paste in chat)
+- `samples/` (owner's real gift emails/messages; git-ignored). Check parser changes against them
+  with a temporary test that's deleted afterwards; hide codes/tokens in any output.
+- `apps/mobile/google-services.json`; release keystore `C:/Users/10/.gifty/gifty-release.jks` +
+  `GIFTY_RELEASE_*` in `~/.gradle/gradle.properties` (backed up in OneDrive "Gifty signing key
+  backup"). Firebase project ID / household IDs stay out of the repo.
 
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
 One UI, Android 13+ → modern BiometricPrompt.
 
 Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
-no SMS reading (security), Gmail import reads incoming mail only.
-Still waiting on the owner for: app language preference,
-usual vendors, and real sample messages in `samples/`.
+no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only.
+Not decided yet: app language (currently follows the phone), whether face unlock is allowed (it is
+now), lock on by default (it is). Still useful from the owner: more real samples in `samples/`.

@@ -119,6 +119,18 @@ const en = {
   joinFull: 'That shared list already has two people.',
   householdError: 'Something went wrong. Check the internet connection and try again.',
   signOutConfirm: 'Sign out? This phone will show only the cards saved on it until you sign in again.',
+  inboxTitle: 'From Gmail',
+  inboxBanner: '{n} new from Gmail',
+  inboxReview: 'Review',
+  inboxHint: 'Gift card emails found in your Gmail. Add the real ones; Gifty opens the gift link to fill in the code.',
+  inboxEmpty: 'Nothing new from Gmail.',
+  inboxAdd: 'Add to wallet',
+  inboxDismiss: 'Not a gift card',
+  gmailTitle: 'Gmail import',
+  gmailHint: 'Gifty can find gift card emails in your Gmail by itself. It only reads mail you received and can’t send, change or delete anything. Each of you sets it up once in your own Gmail.',
+  gmailCopySetup: 'Copy setup for Gmail',
+  gmailCopied: 'Copied — paste it into Config.gs',
+  gmailGuide: 'How to set it up',
 };
 
 export type StringKey = keyof typeof en;
@@ -242,6 +254,18 @@ const he: Record<StringKey, string> = {
   joinFull: 'ברשימה המשותפת הזו כבר יש שני אנשים.',
   householdError: 'משהו השתבש. בדקו את החיבור לאינטרנט ונסו שוב.',
   signOutConfirm: 'להתנתק? הטלפון יציג רק את הכרטיסים השמורים בו עד שתתחברו שוב.',
+  inboxTitle: 'מ-Gmail',
+  inboxBanner: '{n} חדשים מ-Gmail',
+  inboxReview: 'לבדיקה',
+  inboxHint: 'מיילים של כרטיסי מתנה שנמצאו ב-Gmail. הוסיפו את האמיתיים; גיפטי יפתח את קישור המתנה כדי למלא את הקוד.',
+  inboxEmpty: 'אין חדש מ-Gmail.',
+  inboxAdd: 'הוספה לארנק',
+  inboxDismiss: 'זה לא כרטיס מתנה',
+  gmailTitle: 'ייבוא מ-Gmail',
+  gmailHint: 'גיפטי יכול למצוא לבד מיילים של כרטיסי מתנה ב-Gmail. הוא קורא רק מיילים שקיבלתם, ולא יכול לשלוח, לשנות או למחוק כלום. כל אחד מכם מגדיר את זה פעם אחת ב-Gmail שלו.',
+  gmailCopySetup: 'העתקת ההגדרות ל-Gmail',
+  gmailCopied: 'הועתק — הדביקו ב-Config.gs',
+  gmailGuide: 'איך מגדירים',
 };
 
 const dictionaries = { en, he };

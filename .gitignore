@@ -181,3 +181,6 @@ credentials.json
 samples/
 # Per-user Apps Script binding
 .clasp.json
+
+# The Gmail import script is copied from GitHub into Apps Script, so its build is committed.
+!/gmail-sync/dist/

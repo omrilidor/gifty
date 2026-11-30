@@ -59,11 +59,15 @@ const CODE_LABELS = [
   'מספר שובר', "מס' שובר", 'מספר כרטיס', "מס' כרטיס", 'מספר השובר', 'מספר הכרטיס', 'ברקוד', 'קוד',
 ];
 
-const PIN_LABELS = ['pin code', 'pin', 'cvv', 'security code', 'קוד סודי', 'קוד אבטחה', 'סיסמה', 'סיסמא', 'pin:'];
+const PIN_LABELS = [
+  'pin code', 'pin', 'cvv', 'security code', 'verification code',
+  'קוד סודי', 'קוד אבטחה', 'קוד אימות', 'ספרות אבטחה', 'סיסמה', 'סיסמא', 'pin:',
+];
 
 // ---------- extractors ----------
 
-const URL_RE = /https?:\/\/[^\s<>"'()]+/gi;
+// Brackets end a link too: plain-text emails write links as "[https://…]".
+const URL_RE = /https?:\/\/[^\s<>"'()[\]]+/gi;
 
 export function extractUrls(text: string): string[] {
   return (text.match(URL_RE) ?? []).map((u) => u.replace(/[.,;:!?]+$/, ''));
@@ -181,22 +185,47 @@ export function extractDates(text: string, now: Date): FoundDate[] {
   return found.sort((a, b) => a.index - b.index);
 }
 
+/** Deadlines that aren't the card's expiry: "you can change your choice until 15/05/22". */
+const NOT_EXPIRY_BEFORE = /(לשנות|לבחור|בחירת|בחירתך|להזמין|change|choose|order)[^\n]{0,30}$/i;
+/** Lines that carry the email's own date, e.g. a forwarded message's header. */
+const HEADER_LINE = /^\s*(date|sent|on .+ wrote|תאריך|נשלח|בתאריך)\b|wrote:|כתב\/ה:|^\s*(sun|mon|tue|wed|thu|fri|sat)[a-z]*,/i;
+/** Card expiry written as month/year only, like on a credit card: "תוקף: 11/31". */
+const MONTH_YEAR_RE = /^[\s:：\-–]*(0?[1-9]|1[0-2])\s*[/.\-]\s*(\d{4}|\d{2})(?![\d/.\-])/;
+
+function lineAt(text: string, index: number): string {
+  const start = text.lastIndexOf('\n', index - 1) + 1;
+  const end = text.indexOf('\n', index);
+  return text.slice(start, end < 0 ? undefined : end);
+}
+
 function extractExpiry(text: string, lower: string, now: Date): { iso: string; labelled: boolean } | undefined {
   const dates = extractDates(text, now);
-  if (!dates.length) return undefined;
   // A date that comes shortly after an expiry label wins.
   for (const label of EXPIRY_LABELS) {
     let from = 0;
     for (;;) {
       const i = lower.indexOf(label, from);
       if (i < 0) break;
+      from = i + label.length;
+      if (NOT_EXPIRY_BEFORE.test(lower.slice(Math.max(0, i - 40), i))) continue;
       const d = dates.find((x) => x.index >= i && x.index - i <= label.length + 25);
       if (d) return { iso: d.iso, labelled: true };
-      from = i + label.length;
+      // "תוקף: 11/31" → the card works until the end of November 2031.
+      const my = MONTH_YEAR_RE.exec(text.slice(i + label.length, i + label.length + 15));
+      if (my) {
+        let year = Number(my[2]);
+        if (my[2].length === 2) year += Math.floor(now.getFullYear() / 100) * 100;
+        return { iso: toISODate(new Date(year, Number(my[1]), 0)), labelled: true };
+      }
     }
   }
-  // Otherwise the latest date: vouchers usually mention the purchase date and the expiry.
-  const latest = dates.reduce((a, b) => (a.iso > b.iso ? a : b));
+  // Otherwise the latest date (vouchers usually mention the purchase date and the expiry),
+  // leaving out email header dates and other deadlines.
+  const candidates = dates.filter(
+    (d) => !HEADER_LINE.test(lineAt(text, d.index)) && !NOT_EXPIRY_BEFORE.test(lower.slice(Math.max(0, d.index - 40), d.index)),
+  );
+  if (!candidates.length) return undefined;
+  const latest = candidates.reduce((a, b) => (a.iso > b.iso ? a : b));
   return { iso: latest.iso, labelled: false };
 }
 

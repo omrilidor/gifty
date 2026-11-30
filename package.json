@@ -4,14 +4,16 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "firebase"
+    "firebase",
+    "gmail-sync"
   ],
   "scripts": {
     "mobile": "npm run start -w mobile",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint -w mobile",
-    "test:rules": "npm run test:rules -w @gifty/firebase"
+    "test:rules": "npm run test:rules -w @gifty/firebase",
+    "build:gmail": "npm run build -w @gifty/gmail-sync"
   },
   "devDependencies": {},
   "overrides": {

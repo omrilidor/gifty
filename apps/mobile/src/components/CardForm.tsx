@@ -44,6 +44,37 @@ interface FormState {
   notes: string;
 }
 
+/** Fills empty spots in the form from parsed fields (a message, a gift page or a Gmail item). */
+function mergeFields(prev: FormState, f: ParsedFields): FormState {
+  const places = splitPlaces([prev.places, ...(f.places ?? [])].join(','));
+  // A store card names the brand; a multi-store voucher may only name the issuer or a list of places.
+  const brand = f.brand ?? (prev.brand || places.shift() || f.issuer || '');
+  return {
+    ...prev,
+    brand,
+    issuer: f.issuer ?? prev.issuer,
+    places: places.filter((p) => p !== brand).join(', '),
+    code: f.code ?? prev.code,
+    pin: f.pin ?? prev.pin,
+    amount: f.amount !== undefined ? String(f.amount) : prev.amount,
+    // All cards are in shekels; a "$" in a message is ignored.
+    currency: prev.currency,
+    expiresOn: f.expiresOn ?? prev.expiresOn,
+    redeemUrl: f.redeemUrl ?? prev.redeemUrl,
+    barcodeFormat: prev.barcodeFormat === 'none' && f.code ? 'code128' : prev.barcodeFormat,
+  };
+}
+
+/** A card to start from, e.g. a gift email from the "From Gmail" list. */
+export interface CardPrefill {
+  fields: ParsedFields;
+  source: CardSource;
+  sourceHash: string;
+  /** Opened in the background to fill in what the email didn't say (usually the code). */
+  readUrl?: string;
+  receivedBy?: string;
+}
+
 function toForm(card?: GiftCard): FormState {
   return {
     brand: card?.brand ?? '',
@@ -66,41 +97,31 @@ const opt = (s: string) => (s.trim() ? s.trim() : undefined);
 
 export function CardForm({
   initial,
+  prefill,
   onSubmit,
 }: {
   initial?: GiftCard;
+  prefill?: CardPrefill;
   onSubmit: (input: GiftCardInput) => Promise<void>;
 }) {
   const c = useTheme();
-  const [form, setForm] = useState<FormState>(() => toForm(initial));
+  const [form, setForm] = useState<FormState>(() => {
+    const base = toForm(initial);
+    if (!prefill) return base;
+    return { ...mergeFields(base, prefill.fields), receivedBy: prefill.receivedBy ?? base.receivedBy };
+  });
   const [message, setMessage] = useState('');
-  const [parsed, setParsed] = useState<{ source: CardSource; hash: string } | null>(null);
+  const [parsed, setParsed] = useState<{ source: CardSource; hash: string } | null>(() =>
+    prefill ? { source: prefill.source, hash: prefill.sourceHash } : null,
+  );
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  const [readingUrl, setReadingUrl] = useState<string | null>(null);
+  const [readingUrl, setReadingUrl] = useState<string | null>(() => prefill?.readUrl ?? null);
 
   function fillFrom(f: ParsedFields) {
-    setForm((prev) => {
-      const places = splitPlaces([prev.places, ...(f.places ?? [])].join(','));
-      // A store card names the brand; a multi-store voucher may only name the issuer or a list of places.
-      const brand = f.brand ?? (prev.brand || places.shift() || f.issuer || '');
-      return {
-        ...prev,
-        brand,
-        issuer: f.issuer ?? prev.issuer,
-        places: places.filter((p) => p !== brand).join(', '),
-        code: f.code ?? prev.code,
-        pin: f.pin ?? prev.pin,
-        amount: f.amount !== undefined ? String(f.amount) : prev.amount,
-        // All cards are in shekels; a "$" in a message is ignored.
-        currency: prev.currency,
-        expiresOn: f.expiresOn ?? prev.expiresOn,
-        redeemUrl: f.redeemUrl ?? prev.redeemUrl,
-        barcodeFormat: prev.barcodeFormat === 'none' && f.code ? 'code128' : prev.barcodeFormat,
-      };
-    });
+    setForm((prev) => mergeFields(prev, f));
   }
 
   function applyMessage(text: string) {
@@ -189,7 +210,7 @@ export function CardForm({
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {!initial ? (
+        {!initial && !prefill ? (
           <Card style={{ marginBottom: space.xl }}>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t('pasteTitle')}</Text>
             <Text style={{ color: c.textMuted, marginBottom: space.md }}>{t('pasteHint')}</Text>
