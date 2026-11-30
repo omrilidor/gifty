@@ -97,7 +97,7 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 code/PIN, barcode/QR full-screen at max brightness, redeem link, partial use + history,
 used/archive, edit/delete); add by hand, by pasting a message, or from a gift link (hidden WebView
 `components/LinkReader.tsx` + `parseGiftPage`, verified on a real GoGift link on both phones);
-expiry reminders 30/7/1 days; app lock with the phone's own unlock (fingerprint/PIN/pattern, relocks
+expiry reminders 30/7/1 days; app lock with the phone's PIN/pattern/password only (relocks
 after 60 s); Hebrew/English UI; NIS only; Google sign-in + shared household with a 1-day invite code
 + Firestore sync (working on both phones); signed release APK; expo lint; 16+ rules tests;
 `docs/USER_GUIDE.md`.
@@ -154,5 +154,7 @@ One UI, Android 13+ → modern BiometricPrompt.
 
 Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
 no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only.
-Not decided yet: app language (currently follows the phone), whether face unlock is allowed (it is
-now), lock on by default (it is). Still useful from the owner: more real samples in `samples/`.
+App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local
+module `modules/device-credential`, BiometricPrompt with DEVICE_CREDENTIAL only; don't bring back
+expo-local-authentication, it always ORs in biometrics); user guide stays English only; Gmail import
+stays `in:inbox`. Still useful from the owner: more real samples in `samples/`.

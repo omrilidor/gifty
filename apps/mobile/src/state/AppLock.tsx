@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
-import * as LocalAuthentication from 'expo-local-authentication';
 import { shouldLockOnResume } from '@gifty/core';
+import { authenticateWithDeviceCredential, isDeviceCredentialAvailable } from '../../modules/device-credential';
 import { Button } from '../components/ui';
 import { t } from '../lib/i18n';
 import { getAppLockEnabled, setAppLockEnabled } from '../lib/settings';
@@ -10,7 +10,7 @@ import { space, useTheme } from '../lib/theme';
 interface AppLockApi {
   /** The user wants the app locked. */
   enabled: boolean;
-  /** The phone has a fingerprint, face or screen lock set up, so locking can work. */
+  /** The phone has a PIN, pattern or password set up, so locking can work. */
   available: boolean;
   /** Turning the lock off asks for authentication first. Returns whether the change was made. */
   setEnabled(enabled: boolean): Promise<boolean>;
@@ -21,27 +21,19 @@ const AppLockContext = createContext<AppLockApi | null>(null);
 type Outcome = 'ok' | 'failed' | 'unavailable';
 
 /**
- * Asks for whatever unlocks this phone: fingerprint/face if set up, otherwise (or on request)
- * the phone's own PIN, pattern or password. Android picks the right screen.
+ * Asks for the phone's own PIN, pattern or password. Fingerprint and face are never offered
+ * (owner decision): the native prompt only allows the screen lock.
  */
 async function authenticate(): Promise<Outcome> {
-  const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: t('lockPrompt'),
-    // Allow the screen-lock PIN / pattern / password, not only biometrics.
-    disableDeviceFallback: false,
-  });
-  if (result.success) return 'ok';
+  const result = await authenticateWithDeviceCredential(t('lockPrompt'));
+  if (result === 'ok') return 'ok';
   // Only let someone in without a check if the phone truly has no screen lock.
-  // Any other error (cancel, lockout, "not available" on a protected phone) keeps the app locked.
-  return (await isLockAvailable()) ? 'failed' : 'unavailable';
+  // Any other result (cancel, lockout, error) keeps the app locked.
+  return isLockAvailable() ? 'failed' : 'unavailable';
 }
 
-async function isLockAvailable(): Promise<boolean> {
-  try {
-    return (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
-  } catch {
-    return false;
-  }
+function isLockAvailable(): boolean {
+  return isDeviceCredentialAvailable();
 }
 
 /**
@@ -51,8 +43,8 @@ async function isLockAvailable(): Promise<boolean> {
 export function AppLockProvider({ children }: { children: ReactNode }) {
   const c = useTheme();
   const [enabled, setEnabledState] = useState(getAppLockEnabled);
-  const [available, setAvailable] = useState(false);
-  const [locked, setLocked] = useState(enabled);
+  const [available, setAvailable] = useState(isLockAvailable);
+  const [locked, setLocked] = useState(() => enabled && isLockAvailable());
   const [failed, setFailed] = useState(false);
   const authenticating = useRef(false);
   const backgroundedAt = useRef<number | undefined>(undefined);
@@ -76,31 +68,26 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Check what the phone supports; an unprotected phone can't be locked, so open it.
-  useEffect(() => {
-    void isLockAvailable().then((ok) => {
-      setAvailable(ok);
-      if (!ok) setLocked(false);
-    });
-  }, []);
-
   // Ask straight away whenever the lock screen appears.
   useEffect(() => {
-    // unlock() only sets state after the fingerprint/PIN prompt answers, not during this effect.
+    // unlock() only sets state after the PIN/pattern prompt answers, not during this effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (locked) void unlock();
   }, [locked, unlock]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      // The PIN fallback opens a system screen, which sends the app to the background; ignore that.
+      // The PIN/pattern prompt is a system screen, which sends the app to the background; ignore that.
       if (authenticating.current) return;
       if (state === 'background') {
         backgroundedAt.current ??= Date.now();
       } else if (state === 'active') {
+        // The screen lock may have been added or removed in the phone settings meanwhile.
+        const canLock = isLockAvailable();
+        setAvailable(canLock);
         const since = backgroundedAt.current;
         backgroundedAt.current = undefined;
-        if (enabledRef.current && shouldLockOnResume(since, Date.now())) setLocked(true);
+        if (canLock && enabledRef.current && shouldLockOnResume(since, Date.now())) setLocked(true);
       }
     });
     return () => sub.remove();

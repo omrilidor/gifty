@@ -42,8 +42,8 @@ the old version, and your cards stay.
 ## 2. First time you open it
 
 1. **Allow notifications** when Gifty asks. That's how it reminds you before a card expires.
-2. **Unlock Gifty** the same way you unlock your phone: fingerprint, PIN or pattern. Gifty locks
-   itself because it holds gift card codes, which are like cash.
+2. **Unlock Gifty** with your phone's PIN, pattern or password. Fingerprint and face are not
+   accepted, on purpose. Gifty locks itself because it holds gift card codes, which are like cash.
    - It asks again every time you open it, and after you've been away from it for a minute.
    - You can turn the lock off in [Settings](#8-settings).
 
@@ -193,7 +193,7 @@ Tap **⚙️** on the main screen.
 |---|---|
 | **"Installing apps from this source is blocked"** | Tap **Settings → Allow from this source**, go back, tap **Install** |
 | **"App not installed"** when updating | A new version must come from the same person or build as the old one. If it keeps failing: uninstall Gifty and install it again. Shared cards come back after you sign in |
-| **The lock doesn't appear or says it's unavailable** | Set up a screen lock (PIN, pattern or fingerprint) in the phone's **Settings → Lock screen** |
+| **The lock doesn't appear or says it's unavailable** | Set up a screen lock (PIN, pattern or password) in the phone's **Settings → Lock screen** |
 | **"Google sign-in isn't set up for this app yet"** | The app's settings in Firebase are missing a step. Ask whoever set up Gifty |
 | **"Couldn't sign in"** | Check the internet connection and try again |
 | **"That code doesn't exist" / "has expired"** | Check the code, or make a new one on the first phone |

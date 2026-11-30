@@ -23,7 +23,7 @@
 | Reminders | **Local notifications** (`expo-notifications`) scheduled on each phone | Works without a server or Cloud Functions, which would need the paid Blaze plan. | Free |
 | Barcode / QR display | `bwip-js` / `react-native-qrcode-svg` + `expo-brightness` | Full-screen code at max brightness for the cashier. | Free |
 | Scanning | `expo-camera` (barcodes) + Google ML Kit on-device text recognition | Add physical cards or screenshots. Everything runs on the phone, nothing is sent out. | Free |
-| App lock | `expo-local-authentication` | Fingerprint/face to open the app, since it holds codes. | Free |
+| App lock | Local module `apps/mobile/modules/device-credential` | The phone's PIN/pattern/password (no fingerprint/face) to open the app, since it holds codes. | Free |
 | Builds | Local Gradle build (`npx expo run:android`) on your PC | Unlimited and free. EAS Build cloud is a free fallback. | Free |
 | Updates | Install APK over USB/ADB; later **EAS Update** for over-the-air JS updates | No Play Store needed. | Free |
 | Tests | Vitest (parser), Firebase Emulator (security rules) | | Free |
@@ -83,7 +83,7 @@ See section 5. Result: the tools are installed, the Firebase project exists, and
 - **Home: cards sorted by expiry**, with "expiring soon" highlighted and filters (active / used / all, mine / hers)
 - Card screen: big code + barcode/QR at full brightness, copy code/PIN, open redeem link, **"I used ₪X"** → updates the balance, mark as fully used
 - Local expiry reminders (e.g. 30 / 7 / 1 days before)
-- App lock with fingerprint
+- App lock with the phone's PIN/pattern (fingerprint/face not allowed)
 - ✅ **Milestone:** an APK installed on both phones, with a shared list that syncs live.
 
 ### ~~Phase 2: SMS import~~ (dropped)
