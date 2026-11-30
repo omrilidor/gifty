@@ -45,14 +45,16 @@ export default function WalletScreen() {
         ListHeaderComponent={
           <View>
             <UpdateBanner />
-            {inbox.items.length ? (
+            {inbox.added ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/inbox')}
+                onPress={inbox.clearAdded}
                 style={[styles.inboxBanner, { backgroundColor: c.surfaceAlt, borderColor: c.primary }]}
               >
-                <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>📬 {t('inboxBanner', { n: inbox.items.length })}</Text>
-                <Text style={{ color: c.primary, fontWeight: '700' }}>{t('inboxReview')}</Text>
+                <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>
+                  📬 {inbox.added === 1 ? t('gmailAddedOne') : t('gmailAddedMany', { n: inbox.added })}
+                </Text>
+                <Text style={{ color: c.primary, fontWeight: '700' }}>✕</Text>
               </Pressable>
             ) : null}
             {cards.length ? (

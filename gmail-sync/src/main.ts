@@ -2,7 +2,7 @@
  * Gifty Gmail import, running as Google Apps Script in your own Gmail account.
  *
  * Every 15 minutes it searches the mail you RECEIVED for gift cards and adds what it finds to the
- * "From Gmail" review list in the app. It only reads mail (gmail.readonly); it never sends,
+ * "From Gmail" inbox, which the app turns into cards. It only reads mail (gmail.readonly); it never sends,
  * changes, labels or deletes anything. Setup steps: docs/GMAIL_IMPORT.md.
  */
 import type { InboxItem } from '@gifty/core';
@@ -112,7 +112,7 @@ export function scan(): void {
   } while (pageToken);
   // A long first run continues next time (emails already added are skipped).
   if (finished) props.setProperty(BACKFILLED, '1');
-  console.log(`Checked ${checked} emails, added ${added} to Gifty's review list${finished ? '' : ' (more next run)'}.`);
+  console.log(`Checked ${checked} emails, sent ${added} new gift emails to Gifty${finished ? '' : ' (more next run)'}.`);
 }
 
 /** Run this once: checks the setup, starts the 15-minute schedule and does a first search. */

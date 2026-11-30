@@ -115,11 +115,13 @@ Fill in the fields yourself and tap **Save**. Only **Name** is required.
 
 ### From your Gmail, automatically
 
-Once the [Gmail import](GMAIL_IMPORT.md) is set up, gift card emails show up on the main screen as
-**"📬 New from Gmail"** (**חדשים מ-Gmail**). Tap **Review**, then for each one:
-- **Add to wallet** (**הוספה לארנק**): the card form opens already filled in. If the email only had
-  a link, Gifty opens it and fills in the code. Check it and tap **Save**.
-- **Not a gift card** (**זה לא כרטיס מתנה**): hides it.
+Once the [Gmail import](GMAIL_IMPORT.md) is set up, Gifty adds the gift cards it finds in your Gmail
+to the wallet by itself, and the main screen says **"📬 Added 2 gift cards from Gmail"**
+(**"נוספו 2 כרטיסי מתנה מ-Gmail"**). Tap it to close it.
+- If the email only had a link, Gifty opens the link in the background and fills in the code.
+- Gifts already in the wallet aren't added twice.
+- Open each new card once and check it. If one isn't a real gift card, delete it; it won't come back.
+- A card without a code: **Edit** → **Fill in from the link**, or type the code.
 
 ---
 

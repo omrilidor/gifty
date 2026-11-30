@@ -1,7 +1,7 @@
 # Gmail import: setup
 
-Gifty can find gift card emails in your Gmail by itself. It puts them in a **"From Gmail"** list in
-the app, and you decide which ones become cards.
+Gifty can find gift card emails in your Gmail by itself. The app adds them to your shared wallet as
+cards, skipping gifts that are already there.
 
 **What it can and can't do**
 - It only looks at **mail you received** in your inbox (including the Promotions and Updates tabs).
@@ -11,7 +11,7 @@ the app, and you decide which ones become cards.
   is off. It's free.
 - It keeps only what's needed for the gift: the subject, the sender's name (not their address),
   the gift link and details like the amount, and the start of the email's text.
-- Nothing is added to your wallet by itself. You review each one.
+- Cards it adds are marked **From Gmail**. Delete any that aren't real gift cards.
 
 Each of you sets it up **once, in your own Gmail**. It takes about 10 minutes. Use a computer:
 Google's script editor doesn't work well on a phone.
@@ -89,12 +89,11 @@ const GIFTY_CONFIG = {
       - **Connect to an external service**: talking to that database.
       - **Allow this application to run when you are not present**: the 15-minute check.
 4. The **Execution log** at the bottom shows something like
-   `Checked 12 emails, added 2 to Gifty's review list.` The first run looks back one year. Cards
+   `Checked 12 emails, sent 2 new gift emails to Gifty.` The first run looks back one year. Cards
    that already expired are skipped.
-5. On your phone, the wallet shows **"📬 2 new from Gmail"**. Tap **Review**:
-   - **Add to wallet**: opens the card form, already filled in. If the email only had a link,
-     Gifty opens it and fills in the code. Check it and tap **Save**.
-   - **Not a gift card**: hides it for good.
+5. Open Gifty on your phone. It adds the gifts to the wallet and shows **"📬 Added 2 gift cards
+   from Gmail"**. If an email only had a link, Gifty opens the link in the background and fills in
+   the code (this takes a few seconds). Open each new card once and check it.
 
 That's it. From now on new gift emails show up within about 15 minutes.
 
@@ -121,4 +120,5 @@ When there's a new version, repeat step 3.6 (replace `Code.gs`) and click **💾
 | `Firebase refused the write` | Step 1 wasn't done for this Google account, or the roles were misspelled |
 | `Checked 0 emails` | Nothing gift-like in the inbox in the last year. New ones will show up when they arrive |
 | A gift email didn't show up | It may be archived (not in the inbox) or already expired. Add it by pasting it in the app |
-| A non-gift email showed up | Tap **Not a gift card** |
+| A non-gift email became a card | Open the card and delete it. It won't come back |
+| A card has no code | The link couldn't be read. Open the card → **Edit** → **Fill in from the link**, or type the code |

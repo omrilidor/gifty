@@ -776,7 +776,7 @@ ${body}`, !!parsed.fields.code)) return null;
       pageToken = finished ? page.nextPageToken : void 0;
     } while (pageToken);
     if (finished) props.setProperty(BACKFILLED, "1");
-    console.log(`Checked ${checked} emails, added ${added} to Gifty's review list${finished ? "" : " (more next run)"}.`);
+    console.log(`Checked ${checked} emails, sent ${added} new gift emails to Gifty${finished ? "" : " (more next run)"}.`);
   }
   function setup() {
     config();
