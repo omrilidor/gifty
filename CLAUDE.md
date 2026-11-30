@@ -93,41 +93,46 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 
 ## Status (2026-11-30) — read this first in a new session
 
-**On `main`** (PRs #1–#3): wallet sorted by expiry, filters, search, places; card screen (copy
+**On `main`** (PRs #1–#4): wallet sorted by expiry, filters, search, places; card screen (copy
 code/PIN, barcode/QR full-screen at max brightness, redeem link, partial use + history,
 used/archive, edit/delete); add by hand, by pasting a message, or from a gift link (hidden WebView
 `components/LinkReader.tsx` + `parseGiftPage`, verified on a real GoGift link on both phones);
-expiry reminders 30/7/1 days; app lock with the phone's PIN/pattern/password only (relocks
-after 60 s); Hebrew/English UI; NIS only; Google sign-in + shared household with a 1-day invite code
-+ Firestore sync (working on both phones); signed release APK; expo lint; 16+ rules tests;
-`docs/USER_GUIDE.md`.
+expiry reminders 30/7/1 days; app lock; Hebrew/English UI; NIS only; Google sign-in + shared
+household with a 1-day invite code + Firestore sync (working on both phones); signed release APK;
+expo lint; rules tests; `docs/USER_GUIDE.md`; Gmail import (`gmail-sync` Apps Script + inbox rules,
+`docs/GMAIL_IMPORT.md`; **never run in real Apps Script yet**, the untested part is the Firestore
+write permission: IAM roles + `X-Goog-User-Project`).
 
-**Branch `feature/gmail-import`** (pushed, NOT merged, no PR yet): parser fixes from the owner's real
-samples (MM/YY expiry, קוד אימות = PIN, no header/forward dates, links end at `]`); `gmail-sync`
-Apps Script (+ committed `dist/`); "From Gmail" review list in the app (`state/Inbox.tsx`,
-`app/inbox.tsx`, wallet banner, Settings → Gmail import → copies Config.gs); inbox rules + tests (19);
-`docs/GMAIL_IMPORT.md`. Simulated end-to-end on the real samples with mocked Apps Script; **never run
-in real Apps Script yet** — the untested part is the Firestore write permission (IAM roles +
-`X-Goog-User-Project` header). If it fails, the owner will paste the script's error.
+**Stacked branches, pushed, not merged (merge in this order):**
+1. `feature/device-credential-lock`: lock asks for the phone's PIN/pattern/password only (local module
+   `apps/mobile/modules/device-credential`, framework BiometricPrompt with DEVICE_CREDENTIAL;
+   expo-local-authentication removed).
+2. `feature/ota-updates` (on top of 1): expo-updates ~58.0.23, fingerprint runtime version, channel via
+   `updates.requestHeaders`, project ID in git-ignored `apps/mobile/expo-project.json`; wallet
+   "A new version is ready" banner, Settings → App updates; `docs/OTA_UPDATES.md`.
+3. `feature/gmail-auto-add` (on top of 2): the app turns new inbox items into cards by itself (card ID
+   `gmail-<gmailId>`, dedupe via `planInboxImport` in `packages/core/src/inbox.ts`), reads the gift
+   link of link-only cards to fill the code; the review screen is gone.
+None of these is built or tested on a phone yet.
 
-**Installed:** the owner's Note20 runs the release APK built from `feature/gmail-import`
-(2026-11-30). The wife's S23 still runs the previous release (owner will send the new `Gifty.apk`
-from the Desktop). Debug/test builds are no longer used on the phones.
+**Installed:** the owner's Note20 runs a release APK built from `feature/gmail-import`; the wife's S23
+runs an older release. Next APK = branch 3 (contains 1 and 2), built after the owner's EAS setup;
+it should be the last APK sent by hand until native code changes.
 
 ## Next
-1. **Owner steps (waiting on them):** merge `feature/gmail-import` (they may ask you to do it: open a
-   PR and `gh pr merge`), publish the updated `firebase/firestore.rules` in the Firebase console
-   (adds `inbox`), send the new APK to the wife, then follow `docs/GMAIL_IMPORT.md` — owner does
-   step 1 (IAM roles for the wife), then each of them steps 2–4. Help debug the first real run.
-2. **Open question to the owner:** gift emails already in the wallet are hidden from "From Gmail"
-   (dedupe by sourceHash / redeemUrl / code in `state/Inbox.tsx`). The owner tests with a GoGift
-   gift already in the wallet and expected to see it; offered to show such items as "Already in your
-   wallet" (dismissable) instead. Not answered yet.
-3. Gmail import only searches `in:inbox` — archived gift mail is missed. Owner said "only the
-   incoming part"; ask before widening to `-from:me` without `in:inbox`.
-4. Nice to have: Hebrew version of the user guide (offered, not requested); EAS/OTA updates; Phase 4
-   (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
-5. Phase 2 SMS is dropped: never add SMS permissions.
+1. **Waiting on the owner:** expo.dev account → `npx eas-cli@latest login` → `cd apps/mobile &&
+   npx eas-cli@latest init` → project ID into `apps/mobile/expo-project.json`
+   (`docs/OTA_UPDATES.md`). Then: build the release APK from `feature/gmail-auto-add`, install on
+   both phones (USB `adb install -r` for the Note20 keeps data; the S23 gets `Gifty.apk` by
+   WhatsApp), test the PIN/pattern-only lock, publish a test OTA update, record the runtime version
+   below.
+2. Owner must publish `firebase/firestore.rules` in the Firebase console (adds `inbox`), then
+   follow `docs/GMAIL_IMPORT.md` (owner does step 1 = IAM roles for the wife, then each does 2–4).
+   Help debug the first real run.
+3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
+4. Phase 2 SMS is dropped: never add SMS permissions.
+
+Installed APKs' runtime version (fingerprint): not built yet.
 
 ## How to ship an app update
 Details: `docs/OTA_UPDATES.md`. JS-only change → over the air, no APK:
@@ -163,7 +168,8 @@ Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife
 One UI, Android 13+ → modern BiometricPrompt.
 
 Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
-no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only.
+no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only, and adds found
+gift cards to the wallet automatically (no review step).
 App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local
 module `modules/device-credential`, BiometricPrompt with DEVICE_CREDENTIAL only; don't bring back
 expo-local-authentication, it always ORs in biometrics); user guide stays English only; Gmail import
