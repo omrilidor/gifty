@@ -130,7 +130,17 @@ from the Desktop). Debug/test builds are no longer used on the phones.
 5. Phase 2 SMS is dropped: never add SMS permissions.
 
 ## How to ship an app update
+Details: `docs/OTA_UPDATES.md`. JS-only change → over the air, no APK:
 1. Code on a `feature/...` branch; `npm run typecheck && npm test && npm run lint`.
+2. Check the fingerprint: `cd apps/mobile && npx expo-updates runtimeversion:resolve --platform android`.
+   Same as the installed APKs' runtime version (below) → publish from `apps/mobile` on this PC (needs
+   the private `google-services.json` + `expo-project.json`, else the fingerprint differs):
+   `npx eas-cli@latest update --channel production --environment production --platform android --message "..."`.
+   Phones download it on start/resume and show "A new version is ready, Restart".
+
+Native change (fingerprint changed: native package, plugin, `modules/`, app.json native settings,
+SDK) → new APK, then record the new runtime version here:
+1. Same checks as above.
 2. If native packages changed: stop Metro, `cd apps/mobile && npx expo prebuild --platform android
    --no-install` (plugins restore CMake / BoM / signing settings).
 3. `cd apps/mobile/android && gradlew.bat app:assembleRelease -x lint -x test

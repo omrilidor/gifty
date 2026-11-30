@@ -34,8 +34,11 @@ Gifty isn't in the Google Play Store. You install it from a file called **`Gifty
    **Install anyway**. This shows up because the app isn't from the Play Store.
 6. Tap **Open**. Gifty is now in your apps list like any other app.
 
-**Updating to a new version:** do the same with the new `Gifty.apk`. Tapping **Install** replaces
-the old version, and your cards stay.
+**Updates:** most new versions arrive by themselves over the internet. When one has downloaded,
+the main screen shows **"A new version is ready"** (**"גרסה חדשה מוכנה"**). Tap **Restart**, or
+just keep going: it starts the next time you open Gifty. Only rarely (bigger changes) will you get
+a new `Gifty.apk` again. Then do the same as above: tapping **Install** replaces the old version,
+and your cards stay.
 
 ---
 
@@ -172,6 +175,8 @@ Tap **⚙️** on the main screen.
   ([setup guide](GMAIL_IMPORT.md)).
 - **Lock Gifty** (**נעילת גיפטי**): turns the lock on or off. Turning it off asks you to unlock
   first, so someone holding your unlocked phone can't just switch it off.
+- **App updates** (**עדכוני אפליקציה**): shows which version you have. **Check for updates**
+  looks for a new one right away; if it finds one, tap **Restart**.
 
 ---
 
@@ -194,6 +199,7 @@ Tap **⚙️** on the main screen.
 | **"Installing apps from this source is blocked"** | Tap **Settings → Allow from this source**, go back, tap **Install** |
 | **"App not installed"** when updating | A new version must come from the same person or build as the old one. If it keeps failing: uninstall Gifty and install it again. Shared cards come back after you sign in |
 | **The lock doesn't appear or says it's unavailable** | Set up a screen lock (PIN, pattern or password) in the phone's **Settings → Lock screen** |
+| **"Couldn't check for updates"** | Check the internet connection and try again. Updates also arrive on their own |
 | **"Google sign-in isn't set up for this app yet"** | The app's settings in Firebase are missing a step. Ask whoever set up Gifty |
 | **"Couldn't sign in"** | Check the internet connection and try again |
 | **"That code doesn't exist" / "has expired"** | Check the code, or make a new one on the first phone |
