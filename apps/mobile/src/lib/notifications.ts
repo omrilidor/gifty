@@ -77,7 +77,12 @@ async function applyReminders(cards: GiftCard[]): Promise<void> {
     const remaining = remainingAmount(card);
     const amount = remaining !== undefined ? ` (${formatMoney(remaining, card.currency)})` : '';
     for (const r of reminderTimes(card, now)) {
-      const when = r.daysBefore === 1 ? t('reminderWhenTomorrow') : t('reminderWhenDays', { n: r.daysBefore });
+      const when =
+        r.daysBefore === 0
+          ? t('reminderWhenToday')
+          : r.daysBefore === 1
+            ? t('reminderWhenTomorrow')
+            : t('reminderWhenDays', { n: r.daysBefore });
       await Notifications.scheduleNotificationAsync({
         identifier: `card-${card.id}-${r.daysBefore}`,
         content: {

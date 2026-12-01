@@ -4,8 +4,10 @@ import type { GiftCard, UsageEntry } from './model';
 /** Cards expiring within this many days are highlighted as "soon". */
 export const EXPIRING_SOON_DAYS = 30;
 
-/** Default reminder schedule: days before expiry. */
-export const DEFAULT_REMINDER_DAYS: readonly number[] = [30, 7, 1];
+/** Default reminder schedule: days before expiry (0 = the expiry day itself, the last day to use it). */
+export const DEFAULT_REMINDER_DAYS: readonly number[] = [30, 7, 0];
+/** Reminders go out at this hour, local time. */
+export const REMINDER_HOUR = 9;
 
 export type ExpiryState = 'none' | 'ok' | 'soon' | 'expired';
 
@@ -103,7 +105,7 @@ export function reminderTimes(
   card: Pick<GiftCard, 'expiresOn'>,
   now: Date,
   daysBefore: readonly number[] = DEFAULT_REMINDER_DAYS,
-  hour = 10,
+  hour = REMINDER_HOUR,
 ): { daysBefore: number; at: Date }[] {
   const exp = parseISODate(card.expiresOn);
   if (!exp) return [];

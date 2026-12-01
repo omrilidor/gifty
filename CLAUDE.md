@@ -61,6 +61,10 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   `[\\s]`) in the TS source, and check the evaluated script with `new Function()`.
 - Editing files from Bash heredocs + Python on this PC collapses `\\` to `\`; use the Edit tool for
   anything containing backslashes.
+- **OTA fingerprint vs line endings:** the fingerprint hashes native files (e.g. `modules/*/android`)
+  byte for byte, and this PC has `core.autocrlf=true`. A checkout that rewrote the modules with CRLF
+  changed the runtime version (an OTA would have reached no phone). `.gitattributes` now forces LF;
+  still, **always resolve the fingerprint before `eas update`** and compare with the installed one.
 - Known store names are shown in the app's language (`displayName(vendor, lang)`); pass `lang` to
   `parseGiftMessage` / `parseGiftPage`.
 - **Native Android build (Windows):** `JAVA_HOME` = Android Studio's `jbr`, SDK in
@@ -100,7 +104,7 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 code/PIN, barcode/QR full-screen at max brightness, redeem link, partial use + history,
 used/archive, edit/delete); add by hand, by pasting a message, or from a gift link (hidden WebView
 `components/LinkReader.tsx` + `parseGiftPage`, verified on a real GoGift link on both phones);
-expiry reminders 30/7/1 days; app lock; Hebrew/English UI; NIS only; Google sign-in + shared
+expiry reminders 30/7/0 days at 09:00; app lock; Hebrew/English UI; NIS only; Google sign-in + shared
 household with a 1-day invite code + Firestore sync (working on both phones); signed release APK;
 expo lint; rules tests; `docs/USER_GUIDE.md`; Gmail import (`gmail-sync` Apps Script + inbox rules,
 `docs/GMAIL_IMPORT.md`). 2026-12-01: rules published, wife granted the IAM roles, **owner's Gmail
@@ -179,7 +183,7 @@ SDK) → new APK, then record the new runtime version here:
 Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife, PIN). Both Samsung
 One UI, Android 13+ → modern BiometricPrompt.
 
-Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
+Owner decisions: reminders 30 and 7 days before + on the expiry day, at 09:00 (changed 2026-12-01), lock relocks after 60 s, NIS only, card screen layout OK,
 no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only, and adds found
 gift cards to the wallet automatically (no review step).
 App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local

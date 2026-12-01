@@ -103,14 +103,26 @@ describe('sorting and filtering', () => {
 });
 
 describe('reminders', () => {
-  it('schedules future reminders at 10:00 and skips past ones', () => {
+  it('reminds 30 and 7 days before and on the expiry day, at 09:00, skipping past ones', () => {
     const times = reminderTimes({ expiresOn: '2026-12-06' }, today);
-    expect(times.map((t) => t.daysBefore)).toEqual([7, 1]);
+    // 30 days before (6 Nov) is past
+    expect(times.map((t) => t.daysBefore)).toEqual([7, 0]);
     expect(times[0].at.getDate()).toBe(29);
-    expect(times[0].at.getHours()).toBe(10);
-    // 7 days before 5 Dec is 28 Nov 10:00, already past at 15:30, so it is dropped
-    const sameDay = reminderTimes({ expiresOn: '2026-12-05' }, today);
-    expect(sameDay.map((t) => t.daysBefore)).toEqual([1]);
+    expect(times[0].at.getHours()).toBe(9);
+    expect(times[0].at.getMinutes()).toBe(0);
+    expect(times[1].at.getMonth()).toBe(11);
+    expect(times[1].at.getDate()).toBe(6);
+    expect(times[1].at.getHours()).toBe(9);
+    // 7 days before 5 Dec is 28 Nov 09:00, already past at 15:30, so it is dropped
+    const sameWeek = reminderTimes({ expiresOn: '2026-12-05' }, today);
+    expect(sameWeek.map((t) => t.daysBefore)).toEqual([0]);
+  });
+
+  it('reminds on the expiry day only before 09:00 that day', () => {
+    const early = new Date(2026, 11, 6, 8, 59);
+    expect(reminderTimes({ expiresOn: '2026-12-06' }, early).map((t) => t.daysBefore)).toEqual([0]);
+    const late = new Date(2026, 11, 6, 9, 0);
+    expect(reminderTimes({ expiresOn: '2026-12-06' }, late)).toEqual([]);
   });
 });
 
