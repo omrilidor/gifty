@@ -189,4 +189,6 @@ gift cards to the wallet automatically (no review step).
 App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local
 module `modules/device-credential`, BiometricPrompt with DEVICE_CREDENTIAL only; don't bring back
 expo-local-authentication, it always ORs in biometrics); user guide stays English only; Gmail import
-stays `in:inbox`. Still useful from the owner: more real samples in `samples/`.
+stays `in:inbox`.
+Balance from the gift page (`components/BalanceCheck.tsx`): only cards with a redeem link, only after
+a use (show at register / copy / open link), only if no use was recorded by hand; no check on open, no button. Still useful from the owner: more real samples in `samples/`.
