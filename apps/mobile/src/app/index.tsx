@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { matchesSearch, visibleCards, type CardFilter } from '@gifty/core';
 import { vendorAliases, vendorByName } from '@gifty/parser';
 import { CardRow } from '../components/CardRow';
+import { ApkBanner } from '../components/ApkUpdate';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { Chip, Input } from '../components/ui';
 import { t, type StringKey } from '../lib/i18n';
@@ -44,6 +45,7 @@ export default function WalletScreen() {
         contentContainerStyle={{ padding: space.lg, paddingBottom: 120 + insets.bottom }}
         ListHeaderComponent={
           <View>
+            <ApkBanner />
             <UpdateBanner />
             {inbox.added ? (
               <Pressable

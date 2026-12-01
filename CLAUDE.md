@@ -115,7 +115,11 @@ guide's raw links point at `main`, which lacks that fix until the branches are m
    "A new version is ready" banner, Settings → App updates; `docs/OTA_UPDATES.md`.
 3. `feature/gmail-auto-add` (on top of 2): the app turns new inbox items into cards by itself (card ID
    `gmail-<gmailId>`, dedupe via `planInboxImport` in `packages/core/src/inbox.ts`), reads the gift
-   link of link-only cards to fill the code; the review screen is gone.
+   link of link-only cards to fill the code; the review screen is gone. Also (2026-12-01) in-app
+   APK updates: local module `apps/mobile/modules/apk-updater` (download + FileProvider + system
+   installer, REQUEST_INSTALL_PACKAGES), manifest/URL check in `packages/core/src/apkRelease.ts`,
+   GitHub Releases on the public repo (owner chose this), app 1.1.0 / versionCode 2,
+   `docs/APK_UPDATES.md`.
 None of these is built or tested on a phone yet.
 
 **Installed:** the owner's Note20 runs a release APK built from `feature/gmail-import`; the wife's S23
@@ -152,9 +156,11 @@ SDK) → new APK, then record the new runtime version here:
 3. `cd apps/mobile/android && gradlew.bat app:assembleRelease -x lint -x test
    -PreactNativeArchitectures=arm64-v8a` (JAVA_HOME = Android Studio's jbr, ANDROID_HOME =
    %LOCALAPPDATA%\Android\Sdk). ~3 min warm, ~15 min cold.
-4. Copy `app/build/outputs/apk/release/app-release.apk` to `C:/Users/10/OneDrive/Desktop/Gifty.apk`.
-   If the Note20 is on USB: `adb install -r <apk>` (keeps data). The wife's phone: owner sends the
-   APK by WhatsApp as a Document.
+   Before building, bump `version` and `android.versionCode` in `app.json`.
+4. Publish it: `cd apps/mobile && node scripts/publish-apk.mjs "what's new"` → GitHub Release
+   `apk-<versionCode>`; phones on build ≥ 2 show "New app version · Install" and update in place
+   (data stays). See `docs/APK_UPDATES.md`. Older builds: copy the APK to the Desktop and send it by
+   WhatsApp as a Document. (USB debugging couldn't be turned on on the Note20 on 2026-12-01.)
 5. Changed `firestore.rules`? The owner must publish them in the console (no CLI deploy set up).
 6. Changed the parser? `npm run build:gmail` and commit `gmail-sync/dist`; users re-paste Code.gs.
 

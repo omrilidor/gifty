@@ -5,6 +5,7 @@ import { useUpdates } from 'expo-updates';
 import { t } from '../lib/i18n';
 import { space, useTheme } from '../lib/theme';
 import { checkForUpdate, restartToUpdate, updatesEnabled } from '../lib/updates';
+import { ApkSettings } from './ApkUpdate';
 import { Button, Card } from './ui';
 
 /** dd/mm/yyyy hh:mm, the same day order as card dates. */
@@ -28,6 +29,7 @@ export function UpdateSettings() {
           <Text style={{ color: c.textMuted }}>{t('updatesOff')}</Text>
         </>
       )}
+      <ApkSettings />
     </Card>
   );
 }
