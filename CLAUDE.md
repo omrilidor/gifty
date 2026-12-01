@@ -87,7 +87,10 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   `cd apps/mobile/android && gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
   (~15 min) → `app/build/outputs/apk/release/app-release.apk`, sideloaded as `Gifty.apk`. Debug and
   release have different signatures: switching a phone between them needs an uninstall. Stop Metro
-  before `expo prebuild` (its file watcher locks `android/` → EBUSY).
+  before `expo prebuild` (its file watcher locks `android/` → EBUSY). Same EBUSY if the agent's own
+  PowerShell/Bash session has its working directory inside `android/` (it persists between calls):
+  `Set-Location`/`cd` to the repo root first; use `gradlew -p <android dir>` instead of cd-ing in.
+  After a build, `gradlew --stop` before the next one if Gradle can't delete a jar in node_modules.
 - **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
   compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
@@ -139,7 +142,8 @@ it should be the last APK sent by hand until native code changes.
 
 Installed APKs' runtime version (fingerprint): build 2 (1.1.0, GitHub Release `apk-2`, published
 2026-12-01) = `ebd58fdac46e4249101a2ab4280d7cc0a282fdb7` (resolved right after the build; not yet
-confirmed by a real OTA).
+confirmed by a real OTA). Build 3 (1.1.1, `apk-3`, a no-change test of the in-app APK update) has
+the same fingerprint: version/versionCode aren't part of it.
 
 ## How to ship an app update
 Details: `docs/OTA_UPDATES.md`. JS-only change → over the air, no APK:
