@@ -4,9 +4,9 @@
 > in your Gmail inboxes (or are added by hand), are sorted by expiry date, and can be used straight
 > from the app.
 >
-> **No SMS reading.** Owner decision (2026-11-29): giving an app access to all text messages is too
-> big a security risk (bank codes, one-time passwords). Gifty never asks for SMS permission. A gift
-> card SMS can still be pasted into the app by hand.
+> **No SMS reading.** Owner decision (2026-11-29): fake "gift card" text messages are a common
+> phishing trick, and an app that turned them into cards by itself would put scams into the wallet.
+> Gifty never asks for SMS permission. A real gift card SMS can still be pasted into the app by hand.
 >
 > Top priority: **$0 to build and $0 to run.** No credit card anywhere.
 
@@ -30,7 +30,7 @@
 
 ### Deliberately avoided
 - **Google Play Store**: costs $25. We sideload instead.
-- **Reading SMS**: needs access to every text message on the phone. Not worth the risk.
+- **Reading SMS**: fake gift card texts are a common phishing trick (and it needs access to every text message on the phone). Not worth the risk.
 - **Firebase Cloud Functions / Cloud Storage**: these need the paid Blaze plan (and a card). So we store **barcode values, not images**, in the cloud. Photos stay on the phone.
 - **Cloud LLMs for parsing**: free tiers may use your data for training, and gift card codes are sensitive. We use rule-based parsers per vendor, plus a "review" screen for anything they can't read. An on-device AI can be added later if needed.
 - **Supabase**: also free, but free projects pause after a week of inactivity. Firebase doesn't.
@@ -87,7 +87,7 @@ See section 5. Result: the tools are installed, the Firebase project exists, and
 - ✅ **Milestone:** an APK installed on both phones, with a shared list that syncs live.
 
 ### ~~Phase 2: SMS import~~ (dropped)
-Cancelled for security: see the note at the top. Pasting an SMS into the app stays.
+Cancelled because of phishing: see the note at the top. Pasting an SMS into the app stays.
 
 ### Phase 3: Gmail import (incoming mail only)
 - Apps Script: search for new gift-card emails every 15 minutes → parse → write to Firestore

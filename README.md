@@ -43,7 +43,7 @@ from it or run their own copy.
 | Decision | Why |
 |---|---|
 | **$0, no credit card anywhere** | It's a family app. We use the Firebase free plan (Spark), local notifications instead of a server, and installed the app without the Play Store. Nothing can ever send a bill. |
-| **No SMS reading** | An app that reads your text messages can also read bank codes and one-time passwords. That risk wasn't worth it. A gift card SMS can still be pasted in by hand. |
+| **No SMS reading** | Fake "you got a gift card" text messages are a common phishing trick. An app that added them by itself would put scams straight into the wallet. Gmail filters most phishing out, and the import never looks at the Spam folder. A real gift card SMS can still be pasted in by hand. |
 | **Gmail: received mail only, read-only** | The Gmail import searches `in:inbox -from:me` with Google's read-only permission. It never sees mail you sent and can't change anything. |
 | **The Gmail import runs as a Google Apps Script in your own account** | It runs on Google's servers every 15 minutes, even when the phone is off. There's no server to host and no app for Google to review, and it's free. |
 | **No AI for reading emails** | Gift card codes are like cash, and free cloud AI services may keep what you send them. Gifty uses simple per-store rules that run locally and have tests. |
