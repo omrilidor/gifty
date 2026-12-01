@@ -4,7 +4,8 @@ import { toFields } from './firestore';
 import { buildQuery, htmlToText, looksLikeReceivedGift, senderLabel, toInboxItem, type GmailMessage, type GmailPart } from './mail';
 
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64url');
-const decode = (data: string) => Buffer.from(data, 'base64url').toString('utf8');
+const decode = (data: string | number[]) =>
+  (Array.isArray(data) ? Buffer.from(data) : Buffer.from(data, 'base64url')).toString('utf8');
 const now = new Date(2026, 10, 29, 12, 0);
 const opts = { decode, today: '2026-11-29', now, lang: 'he' as const };
 
@@ -38,6 +39,13 @@ describe('Gmail search', () => {
 });
 
 describe('reading an email', () => {
+  it('reads a body handed over as bytes (the Apps Script Gmail service does that)', () => {
+    const bytes = [...Buffer.from('דנה כהן קיבלת מתנה!\nhttps://giftcard.gogift.co.il/FakeTok2', 'utf8')];
+    const msg = message('Matrix <noreply@gogift.co.il>', 'קיבלת מתנה!', [part('text/plain', '', { body: { data: bytes } })]);
+    const item = toInboxItem(msg, opts);
+    expect(item?.links[0]).toBe('https://giftcard.gogift.co.il/FakeTok2');
+  });
+
   it('keeps a gift email that only has a link (the code is behind it)', () => {
     const msg = message('Matrix <noreply@gogift.co.il>', 'דנה כהן קיבלת מתנה!', [
       part('text/plain', 'דנה כהן קיבלת מתנה!\nלצפייה במתנה [https://giftcard.gogift.co.il/FakeTok1]\nBuilt in Tel Aviv [https://x.mjt.lu/img2/abc/content]'),
