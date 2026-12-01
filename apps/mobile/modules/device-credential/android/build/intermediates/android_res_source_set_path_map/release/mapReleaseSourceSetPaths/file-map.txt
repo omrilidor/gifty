@@ -1,9 +1,0 @@
-io.github.omrilidor.gifty.devicecredential.device-credential-pngs-0 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\build\generated\res\pngs\release
-io.github.omrilidor.gifty.devicecredential.device-credential-updated_navigation_xml-1 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\build\generated\updated_navigation_xml\release
-io.github.omrilidor.gifty.devicecredential.device-credential-mergeReleaseResources-2 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
-io.github.omrilidor.gifty.devicecredential.device-credential-mergeReleaseResources-3 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
-io.github.omrilidor.gifty.devicecredential.device-credential-release-4 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\build\intermediates\merged_res\release\mergeReleaseResources
-io.github.omrilidor.gifty.devicecredential.device-credential-release-5 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\build\intermediates\packaged_res\release\packageReleaseResources
-io.github.omrilidor.gifty.devicecredential.device-credential-main-6 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\src\main\res
-io.github.omrilidor.gifty.devicecredential.device-credential-release-7 D:\codeProjects\gifty\apps\mobile\modules\device-credential\android\src\release\res
-gradleHome-0 C:\Users\10\.gradle
