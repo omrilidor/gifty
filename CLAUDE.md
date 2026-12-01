@@ -103,8 +103,9 @@ expo lint; rules tests; `docs/USER_GUIDE.md`; Gmail import (`gmail-sync` Apps Sc
 `docs/GMAIL_IMPORT.md`). 2026-12-01: rules published, wife granted the IAM roles, **owner's Gmail
 import ran for real** ("Checked 25 emails, sent 2", Firestore write OK) with the fixed Code.gs from
 `feature/gmail-auto-add` (the Apps Script Gmail service gave a body as bytes → "Could not decode
-string"; now handled, unreadable emails are skipped). Wife's setup (steps 2–4) not done yet. The
-guide's raw links point at `main`, which lacks that fix until the branches are merged.
+string"; now handled, unreadable emails are skipped). Wife's import also set up and verified the
+same day (non-owner write via IAM roles works: a synthetic test email became a card). The guide's
+raw links point at `main`, which lacks that fix until the branches are merged.
 
 **Stacked branches, pushed, not merged (merge in this order):**
 1. `feature/device-credential-lock`: lock asks for the phone's PIN/pattern/password only (local module
@@ -132,8 +133,7 @@ it should be the last APK sent by hand until native code changes.
    both phones (USB `adb install -r` for the Note20 keeps data; the S23 gets `Gifty.apk` by
    WhatsApp), test the PIN/pattern-only lock, publish a test OTA update, record the runtime version
    below.
-2. Wife's Gmail import setup (`docs/GMAIL_IMPORT.md` steps 2–4, Code.gs from the
-   `feature/gmail-auto-add` raw link until merged).
+2. Both Gmail imports run (2026-12-01). Re-paste Code.gs on both accounts only when it changes.
 3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
 4. Phase 2 SMS is dropped: never add SMS permissions.
 
