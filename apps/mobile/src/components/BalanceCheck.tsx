@@ -1,92 +1,111 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { cardState, compareBalance, type GiftCard } from '@gifty/core';
 import { parseGiftPage, type PageSnapshot } from '@gifty/parser';
-import { formatMoney } from '../lib/format';
 import { lang, t } from '../lib/i18n';
 import { useCards } from '../state/CardsContext';
 import { LinkReader } from './LinkReader';
 
-/** Opening a card re-reads its gift page at most this often (a check after a use always runs). */
-const AUTO_EVERY_MS = 10 * 60 * 1000;
-/** When each card's page was last read, on this phone, since the app started. */
-const lastRead = new Map<string, number>();
+/**
+ * After a card is used, its gift page is read this long later (shops and sites need a moment
+ * to take the payment off), and once more if the page didn't show it yet.
+ */
+const CHECK_AFTER_MS = [2 * 60 * 1000, 15 * 60 * 1000];
+const TICK_MS = 30 * 1000;
 
-export interface BalanceMessage {
-  text: string;
-  tone: 'muted' | 'ok' | 'warn';
-}
-
-interface Reading {
+interface Pending {
+  cardId: string;
   url: string;
-  /** Tapped by the user: say so when the page can't be read or shows no balance. */
-  manual: boolean;
-  n: number;
+  /** Usage entries when the card was used: a new entry means the user recorded it by hand. */
+  usageCount: number;
+  attempt: number;
+  dueAt: number;
 }
+
+const BalanceWatchContext = createContext<{ cardUsed(card: GiftCard): void }>({ cardUsed: () => {} });
 
 /**
- * Reads the balance from a card's gift page (redeem link) in the hidden browser and brings the
- * card up to date: money spent elsewhere becomes a usage entry, so the history shows it.
- * Runs when the card opens (throttled), after a use is recorded, and on demand.
+ * Gift cards from a link: after one is used (shown at the register, its code copied, or its link
+ * opened), reads the balance from the gift page and, when the page shows less, takes the
+ * difference off the card as a usage entry ("Per the gift page"). Skipped when the user
+ * recorded the use by hand in the meantime. Runs only while the app is open; forgotten on restart.
  */
-export function useBalanceCheck(card: GiftCard): {
-  checking: boolean;
-  message: BalanceMessage | null;
-  check(manual: boolean): void;
-  reader: ReactNode;
-} {
-  const { getCard, recordUsage, updateCard } = useCards();
-  const [reading, setReading] = useState<Reading | null>(null);
-  const [message, setMessage] = useState<BalanceMessage | null>(null);
-  const count = useRef(0);
-  const url = card.redeemUrl;
-
-  const check = useCallback(
-    (manual: boolean) => {
-      if (!url) return;
-      lastRead.set(card.id, Date.now());
-      setReading({ url, manual, n: ++count.current });
-      setMessage({ text: t('balanceChecking'), tone: 'muted' });
-    },
-    [card.id, url],
-  );
-
-  // On open: active cards with a link, unless read a moment ago.
-  const active = cardState(card, new Date()) === 'active';
+export function BalanceWatchProvider({ children }: { children: ReactNode }) {
+  const { getCard, recordUsage } = useCards();
+  const [reading, setReading] = useState<Pending | null>(null);
+  const queue = useRef<Pending[]>([]);
+  const busy = useRef(false);
+  const latestGetCard = useRef(getCard);
   useEffect(() => {
-    if (active && url && Date.now() - (lastRead.get(card.id) ?? 0) > AUTO_EVERY_MS) check(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.id]);
+    latestGetCard.current = getCard;
+  }, [getCard]);
+
+  /** Starts the next check that's due: one page at a time, only while the app is in front. */
+  const pump = useCallback(() => {
+    if (busy.current || AppState.currentState !== 'active') return;
+    const now = Date.now();
+    for (const due of queue.current.filter((p) => p.dueAt <= now)) {
+      queue.current = queue.current.filter((p) => p !== due);
+      const card = latestGetCard.current(due.cardId);
+      const stillWanted =
+        card &&
+        card.redeemUrl === due.url &&
+        card.usage.length === due.usageCount &&
+        cardState(card, new Date()) === 'active';
+      if (stillWanted) {
+        busy.current = true;
+        setReading(due);
+        return;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(pump, TICK_MS);
+    const sub = AppState.addEventListener('change', pump);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [pump]);
+
+  const cardUsed = useCallback((card: GiftCard) => {
+    if (!card.redeemUrl) return;
+    // Using it again restarts the wait.
+    queue.current = [
+      ...queue.current.filter((p) => p.cardId !== card.id),
+      { cardId: card.id, url: card.redeemUrl, usageCount: card.usage.length, attempt: 0, dueAt: Date.now() + CHECK_AFTER_MS[0] },
+    ];
+  }, []);
 
   const onDone = (page: PageSnapshot | null) => {
     const r = reading;
+    busy.current = false;
     setReading(null);
-    const current = getCard(card.id);
-    if (!r || !current) return setMessage(null);
+    const card = r && getCard(r.cardId);
+    // Recorded by hand while the page loaded: the user's number wins.
+    if (!r || !card || card.usage.length !== r.usageCount) return;
     const balance = page ? parseGiftPage(page, { lang }).fields.balance : undefined;
-    if (balance === undefined) {
-      return setMessage(r.manual ? { text: t(page ? 'balanceNotShown' : 'balanceFailed'), tone: 'muted' } : null);
+    const result = balance === undefined ? undefined : compareBalance(card, balance);
+    if (result?.kind === 'lower') {
+      recordUsage(card.id, result.used, t('balanceUsageNote')).catch((e) => console.warn('Updating the balance failed', e));
+      return;
     }
-    const money = formatMoney(balance, current.currency);
-    const result = compareBalance(current, balance);
-    const fail = (e: unknown) => console.warn('Updating the balance failed', e);
-    switch (result.kind) {
-      case 'lower':
-        recordUsage(current.id, result.used, t('balanceUsageNote')).catch(fail);
-        return setMessage({ text: t('balanceUpdated', { amount: money }), tone: 'ok' });
-      case 'initial':
-        updateCard(current.id, { amountInitial: balance }).catch(fail);
-        return setMessage({ text: t('balanceUpdated', { amount: money }), tone: 'ok' });
-      case 'same':
-        return setMessage({ text: t('balanceSame', { amount: money }), tone: 'ok' });
-      case 'higher':
-        return setMessage({ text: t('balanceHigher', { amount: money }), tone: 'warn' });
+    // Not taken off yet (or the page couldn't be read): try once more later.
+    const next = r.attempt + 1;
+    if (next < CHECK_AFTER_MS.length) {
+      queue.current = [...queue.current, { ...r, attempt: next, dueAt: Date.now() + CHECK_AFTER_MS[next] - CHECK_AFTER_MS[r.attempt] }];
     }
   };
 
-  return {
-    checking: !!reading,
-    message,
-    check,
-    reader: reading ? <LinkReader key={reading.n} url={reading.url} onDone={onDone} /> : null,
-  };
+  return (
+    <BalanceWatchContext.Provider value={{ cardUsed }}>
+      {children}
+      {reading ? <LinkReader key={`${reading.cardId}-${reading.attempt}`} url={reading.url} onDone={onDone} /> : null}
+    </BalanceWatchContext.Provider>
+  );
+}
+
+export function useBalanceWatch() {
+  return useContext(BalanceWatchContext);
 }
