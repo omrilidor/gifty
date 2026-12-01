@@ -1,5 +1,5 @@
 import { fingerprint, toISODate } from '@gifty/core';
-import { extractAmount, extractDates, parseGiftMessage, type ParsedFields, type ParseResult } from './parse';
+import { extractAmount, extractBalance, extractDates, parseGiftMessage, type ParsedFields, type ParseResult } from './parse';
 import { displayName, findVendors, vendorByName, type Lang } from './vendors';
 
 /** What the app's hidden browser collects from a gift card page. */
@@ -16,7 +16,9 @@ export interface PageSnapshot {
 
 // Keys in embedded JSON that usually hold each field (compared lower-case, without _ and -).
 const KEY_EXPIRY = /^(expir\w*|validuntil|validto|validthru|validity\w*|enddate|expdate|duedate|tokef)$/;
-const KEY_AMOUNT = /^(amount|balance|sum|facevalue|cardvalue|voucheramount|voucherbalance|giftamount|remainingbalance|currentbalance)$/;
+const KEY_AMOUNT = /^(amount|sum|facevalue|cardvalue|voucheramount|giftamount|initialamount|originalamount)$/;
+/** What's left on the card now (also the face value when nothing else gives one). */
+const KEY_BALANCE = /^(balance|voucherbalance|cardbalance|remainingbalance|currentbalance|availablebalance|remainingamount|availableamount|amountleft|balanceamount|yitra)$/;
 const KEY_CODE = /^(code|vouchercode|voucherno|vouchernumber|cardnumber|cardno|giftcode|couponcode|redeemcode|redemptioncode|barcode|barcodevalue|coupon|serialnumber|serialno|serial)$/;
 const KEY_PIN = /^(pin|pincode|cvv|securitycode)$/;
 const KEY_BRAND = /^(brand|brandname|supplier|suppliername|storename|businessname|merchant|merchantname|vendorname|shopname)$/;
@@ -29,6 +31,7 @@ const KEY_TEXT = /^(description|fulldescription|shortdescription|details|terms|t
 interface JsonFields {
   expiresOn?: string;
   amount?: number;
+  balance?: number;
   price?: number;
   /** Descriptions found in the data, HTML removed. */
   texts: string[];
@@ -58,6 +61,12 @@ function toAmount(v: unknown): number | undefined {
   return typeof n === 'number' && n > 0 && n < 100000 ? n : undefined;
 }
 
+/** Like toAmount, but 0 is a real answer ("nothing left"). */
+function toBalance(v: unknown): number | undefined {
+  const n = typeof v === 'string' && v.trim() ? Number(v.replace(/[^\d.]/g, '')) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 100000 ? n : undefined;
+}
+
 /** "<li>&nbsp;עד 108 ש&quot;ח</li>" → "עד 108 ש"ח". */
 function stripHtml(s: string): string {
   return s
@@ -85,6 +94,7 @@ function searchJson(blobs: string[]): JsonFields {
       const k = normKey(rawKey);
       if (!out.expiresOn && KEY_EXPIRY.test(k)) out.expiresOn = toDate(v);
       else if (out.amount === undefined && KEY_AMOUNT.test(k)) out.amount = toAmount(v);
+      else if (out.balance === undefined && KEY_BALANCE.test(k)) out.balance = toBalance(v);
       else if (out.price === undefined && KEY_PRICE.test(k)) out.price = toAmount(v);
       else if (KEY_TEXT.test(k) && typeof v === 'string' && v.length <= 5000 && out.texts.length < 10) {
         out.texts.push(stripHtml(v));
@@ -129,6 +139,11 @@ export function parseGiftPage(page: PageSnapshot, options: { now?: Date; lang?: 
   const fields: ParsedFields = { ...fromText.fields, redeemUrl: page.url };
   if (fromJson.expiresOn) fields.expiresOn = fromJson.expiresOn;
   if (fromJson.amount !== undefined) fields.amount = fromJson.amount;
+  // The current balance: from the data, else from words like "יתרה: ₪120" on the page.
+  const balance = fromJson.balance ?? extractBalance(text);
+  if (balance !== undefined) fields.balance = balance;
+  // Only a balance on the page: for a new card that's the best guess at its value.
+  if (fields.amount === undefined && balance) fields.amount = balance;
   // Every card gets a money value. Voucher for a product ("a book up to ₪108"): use what it's
   // worth at the store; failing that, what the sender paid.
   if (fields.amount === undefined) {

@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindo
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { cardState, expiryState, remainingAmount, type GiftCard } from '@gifty/core';
+import { useBalanceCheck } from '../../../components/BalanceCheck';
 import { Barcode } from '../../../components/Barcode';
 import { Button, Card, Input } from '../../../components/ui';
 import { expiryLabel, formatDate, formatMoney } from '../../../lib/format';
@@ -26,6 +27,7 @@ function CardDetail({ card }: { card: GiftCard }) {
   const [usingOpen, setUsingOpen] = useState(false);
   const [useAmount, setUseAmount] = useState('');
   const [useNote, setUseNote] = useState('');
+  const balance = useBalanceCheck(card);
 
   const today = new Date();
   const state = cardState(card, today);
@@ -46,6 +48,8 @@ function CardDetail({ card }: { card: GiftCard }) {
     setUseAmount('');
     setUseNote('');
     setUsingOpen(false);
+    // The gift page may already show the new balance (or spending the app didn't hear about).
+    balance.check(false);
   }
 
   function confirmDelete() {
@@ -135,6 +139,20 @@ function CardDetail({ card }: { card: GiftCard }) {
       {card.redeemUrl ? (
         <Button kind="secondary" title={t('openLink')} onPress={() => Linking.openURL(card.redeemUrl!)} style={styles.gap} />
       ) : null}
+      {card.redeemUrl && state === 'active' && !balance.checking ? (
+        <Button kind="ghost" title={t('balanceCheck')} onPress={() => balance.check(true)} style={styles.gap} />
+      ) : null}
+      {balance.message ? (
+        <Text
+          style={[
+            styles.balanceNote,
+            { color: balance.message.tone === 'ok' ? c.ok : balance.message.tone === 'warn' ? c.warn : c.textMuted },
+          ]}
+        >
+          {balance.message.text}
+        </Text>
+      ) : null}
+      {balance.reader}
 
       {/* Use */}
       {state === 'active' && remaining !== undefined ? (
@@ -232,6 +250,7 @@ const styles = StyleSheet.create({
   code: { fontSize: 22, fontWeight: '700', letterSpacing: 1, fontFamily: 'monospace', writingDirection: 'ltr' },
   copyBtn: { borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
   gap: { marginBottom: space.sm },
+  balanceNote: { textAlign: 'center', fontWeight: '600', marginBottom: space.sm },
   places: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   place: { borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs },
   row: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },

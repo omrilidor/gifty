@@ -114,4 +114,29 @@ describe('parseGiftPage', () => {
     expect(a.sourceHash).toBe(b.sourceHash);
     expect(a.isGiftCard).toBe(false);
   });
+  it('reads the current balance apart from the face value', () => {
+    const api = JSON.stringify({ card: { amount: 300, remainingBalance: '125.50', code: 'FAKE-1234' } });
+    const r = parseGiftPage({ url: 'https://gifts.example.com/b/1', json: [api] }, { now });
+    expect(r.fields).toMatchObject({ amount: 300, balance: 125.5 });
+  });
+
+  it('reads a zero balance', () => {
+    const r = parseGiftPage({ url: 'https://gifts.example.com/b/2', json: ['{"value":100,"balance":0}'] }, { now });
+    expect(r.fields.balance).toBe(0);
+  });
+
+  it('reads the balance from the page text, in Hebrew and English', () => {
+    const he = parseGiftPage(
+      { url: 'https://gifts.example.com/b/3', text: 'שובר על סך 200 ₪\nיתרה לניצול: 80 ש"ח\nקוד: 5566-7788' },
+      { now },
+    );
+    expect(he.fields).toMatchObject({ amount: 200, balance: 80 });
+    const en = parseGiftPage({ url: 'https://gifts.example.com/b/4', text: 'Remaining balance: 42.10' }, { now });
+    expect(en.fields.balance).toBe(42.1);
+  });
+
+  it('has no balance when the page does not name one', () => {
+    const r = parseGiftPage({ url: 'https://gifts.example.com/b/5', text: 'Gift card worth ₪150' }, { now });
+    expect(r.fields.balance).toBeUndefined();
+  });
 });

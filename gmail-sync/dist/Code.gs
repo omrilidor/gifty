@@ -80,6 +80,11 @@ var GiftyGmail = (() => {
   // ../packages/core/src/household.ts
   var INVITE_TTL_MS = 24 * 60 * 60 * 1e3;
 
+  // ../packages/core/src/apkRelease.ts
+  var APK_REPO = "omrilidor/gifty";
+  var APK_MANIFEST_URL = `https://github.com/${APK_REPO}/releases/latest/download/gifty-update.json`;
+  var ALLOWED_URL_PREFIX = `https://github.com/${APK_REPO}/releases/download/`;
+
   // ../packages/parser/src/vendors.ts
   var brand = (name, names, domains = [], he) => ({ name, he, issuer: false, names, domains });
   var issuer = (name, names, domains = [], he) => ({ name, he, issuer: true, names, domains });
@@ -328,6 +333,7 @@ var GiftyGmail = (() => {
     valid.sort((a, b) => a.index - b.index);
     return { amount: valid[0].amount, currency: valid[0].currency };
   }
+  var BALANCE_LABEL = String.raw`(?:יתרה(?:\s+(?:לניצול|לשימוש|נוכחית|עדכנית|בכרטיס|בשובר))?|(?:current\s+|remaining\s+|available\s+)?balance)\s*[:：]?\s*`;
   function toNumber(intPart, frac) {
     return Number(intPart.replace(/,/g, "") + (frac ? `.${frac}` : ""));
   }

@@ -151,6 +151,15 @@ Open the card. From there:
 - **Used all of it?** Tap **Mark as fully used** (**סימון כמומש במלואו**). The card moves to the
   **Used** tab. If that was a mistake, open it and tap **Mark as not used**.
 
+**Balance from the gift page.** For a card with a redeem link, Gifty reads the balance from the
+gift's web page by itself: when you open the card (at most every 10 minutes), after you tap
+**I used some**, and when you tap **Check the balance on the gift page** (**בדיקת יתרה בדף המתנה**).
+- If the page shows less than Gifty, Gifty updates the card and adds the difference to the
+  **History** as *"Per the gift page"*. So money spent online or in a shop shows up even if you
+  didn't record it.
+- If the page still shows more, Gifty leaves the card alone: some sites take a while to update.
+- Not every gift page shows a balance. Then nothing changes.
+
 Other options at the bottom of the card screen: **Edit card** (**עריכת כרטיס**), **Archive**
 (**העברה לארכיון**: hides it without deleting) and **Delete** (**מחיקה**). Deleting can't be undone.
 
