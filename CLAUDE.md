@@ -100,8 +100,11 @@ used/archive, edit/delete); add by hand, by pasting a message, or from a gift li
 expiry reminders 30/7/1 days; app lock; Hebrew/English UI; NIS only; Google sign-in + shared
 household with a 1-day invite code + Firestore sync (working on both phones); signed release APK;
 expo lint; rules tests; `docs/USER_GUIDE.md`; Gmail import (`gmail-sync` Apps Script + inbox rules,
-`docs/GMAIL_IMPORT.md`; **never run in real Apps Script yet**, the untested part is the Firestore
-write permission: IAM roles + `X-Goog-User-Project`).
+`docs/GMAIL_IMPORT.md`). 2026-12-01: rules published, wife granted the IAM roles, **owner's Gmail
+import ran for real** ("Checked 25 emails, sent 2", Firestore write OK) with the fixed Code.gs from
+`feature/gmail-auto-add` (the Apps Script Gmail service gave a body as bytes → "Could not decode
+string"; now handled, unreadable emails are skipped). Wife's setup (steps 2–4) not done yet. The
+guide's raw links point at `main`, which lacks that fix until the branches are merged.
 
 **Stacked branches, pushed, not merged (merge in this order):**
 1. `feature/device-credential-lock`: lock asks for the phone's PIN/pattern/password only (local module
@@ -120,15 +123,13 @@ runs an older release. Next APK = branch 3 (contains 1 and 2), built after the o
 it should be the last APK sent by hand until native code changes.
 
 ## Next
-1. **Waiting on the owner:** expo.dev account → `npx eas-cli@latest login` → `cd apps/mobile &&
-   npx eas-cli@latest init` → project ID into `apps/mobile/expo-project.json`
-   (`docs/OTA_UPDATES.md`). Then: build the release APK from `feature/gmail-auto-add`, install on
+1. EAS is set up (2026-12-01): project `gifty` under the owner's expo team account, logged in on
+   this PC; projectId + owner in the private `apps/mobile/expo-project.json`. Next: build the release APK from `feature/gmail-auto-add`, install on
    both phones (USB `adb install -r` for the Note20 keeps data; the S23 gets `Gifty.apk` by
    WhatsApp), test the PIN/pattern-only lock, publish a test OTA update, record the runtime version
    below.
-2. Owner must publish `firebase/firestore.rules` in the Firebase console (adds `inbox`), then
-   follow `docs/GMAIL_IMPORT.md` (owner does step 1 = IAM roles for the wife, then each does 2–4).
-   Help debug the first real run.
+2. Wife's Gmail import setup (`docs/GMAIL_IMPORT.md` steps 2–4, Code.gs from the
+   `feature/gmail-auto-add` raw link until merged).
 3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
 4. Phase 2 SMS is dropped: never add SMS permissions.
 
