@@ -1,7 +1,7 @@
 # Gifty — notes for Claude
 
 Shared gift card wallet for a couple's two Android phones. Cards come from
-incoming Gmail (no SMS reading: owner decision, security) or are added by hand, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
+incoming Gmail (no SMS reading: owner decision, phishing risk) or are added by hand, are sorted by expiry, and are used from the app. Full plan: `docs/DEV_PLAN.md`.
 
 ## Ground rules
 - **Top priority: $0.** No paid services, no credit card (Firebase Spark only — no Cloud
@@ -183,7 +183,7 @@ Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife
 One UI, Android 13+ → modern BiometricPrompt.
 
 Owner decisions: reminders 30 and 7 days before + on the expiry day, at 09:00 (changed 2026-12-01), lock relocks after 60 s, NIS only, card screen layout OK,
-no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only, and adds found
+no SMS reading (fake gift card texts are a common phishing trick), Gmail import reads incoming (inbox) mail only, read-only, and adds found
 gift cards to the wallet automatically (no review step).
 App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local
 module `modules/device-credential`, BiometricPrompt with DEVICE_CREDENTIAL only; don't bring back
