@@ -23,13 +23,23 @@ Google's script editor doesn't work well on a phone.
 The script saves what it finds into your Gifty database. The person who created the Firebase
 project already has access. Your partner needs two permissions:
 
-1. On the computer, open **https://console.cloud.google.com/iam-admin/iam** and sign in.
-2. At the top, make sure your **Gifty** project is selected (click the project name to switch).
+0. **Publish the database rules first** (once, and again whenever `firebase/firestore.rules`
+   changes): Firebase console → your project → **Firestore Database** → **Rules**. Replace the
+   text with the contents of
+   [firestore.rules](https://raw.githubusercontent.com/omrilidor/gifty/main/firebase/firestore.rules)
+   and click **Publish**.
+1. Find your project's ID: Firebase console → ⚙️ **Project settings** → **Project ID**. The
+   Google Cloud project usually isn't called "Gifty", so you need the ID.
+2. Open **https://console.cloud.google.com/iam-admin/iam?project=YOUR-PROJECT-ID** (put your ID
+   in). If it says you have no access, check the account picture in the top-right corner. You must
+   be signed in with the account that owns the Firebase project.
 3. Click **Grant access**.
 4. **New principals:** type your partner's Gmail address.
-5. **Select a role:** type **Cloud Datastore User** and choose it.
-6. Click **Add another role**, type **Service Usage Consumer** and choose it.
-7. Click **Save**.
+5. **Select a role:** the list only shows a few roles until you search. In its **Filter** box
+   type `datastore.user` and choose **Cloud Datastore User**.
+6. Click **Add another role**, filter for `serviceUsageConsumer` and choose **Service Usage
+   Consumer**.
+7. Click **Save**. Don't give your partner Owner or Editor. These two roles are enough.
 
 This is free and can be removed any time from the same page.
 
