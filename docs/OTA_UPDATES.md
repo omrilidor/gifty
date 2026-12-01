@@ -37,8 +37,11 @@ This uses **EAS Update on Expo's free plan** (two phones are far within it). No 
 4. **Save the ID in the private file** `apps/mobile/expo-project.json` (git-ignored, like
    `google-services.json`; the repo is public):
    ```json
-   { "projectId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" }
+   { "projectId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", "owner": "<expo account>" }
    ```
+   `owner` is the expo.dev account that owns the project (the `@<account>` part of its name). It's
+   required when that's a team/organization rather than your personal account. If `eas init`
+   wrote `extra.eas.projectId` / `owner` into `app.json`, move them here and undo that change.
    Without this file, builds have updates turned off ("Automatic updates are off in this build").
 5. Check that the config is complete:
    ```sh

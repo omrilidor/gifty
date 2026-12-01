@@ -1,7 +1,7 @@
 // Adds the Firebase and EAS Update settings on top of app.json.
 // google-services.json is private (git-ignored): download it from the Firebase console into this
 // folder. Without it the app still builds and runs, but sign-in and sharing are turned off.
-// expo-project.json is private too (git-ignored): {"projectId": "<EAS project ID>"}. Without it the
+// expo-project.json is private too (git-ignored): {"projectId": "<EAS project ID>", "owner": "<expo account>"}. Without it the
 // build has over-the-air updates turned off. See docs/OTA_UPDATES.md.
 const fs = require('fs');
 const path = require('path');
@@ -25,23 +25,29 @@ function webClientId(file) {
   return undefined;
 }
 
-/** The EAS project ID from expo-project.json, or undefined (updates off). */
-function easProjectId(file) {
+/**
+ * expo-project.json: {"projectId": "...", "owner": "..."}. owner = the expo.dev account that owns the
+ * project (needed by eas-cli when it is a team/organization, not the logged-in user's own account).
+ */
+function easProject(file) {
   try {
-    const id = JSON.parse(fs.readFileSync(file, 'utf8')).projectId;
-    return typeof id === 'string' && id ? id : undefined;
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const projectId = typeof json.projectId === 'string' && json.projectId ? json.projectId : undefined;
+    const owner = typeof json.owner === 'string' && json.owner ? json.owner : undefined;
+    return { projectId, owner };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 module.exports = ({ config }) => {
   const file = path.join(__dirname, GOOGLE_SERVICES);
   const hasFirebase = fs.existsSync(file);
-  const projectId = easProjectId(path.join(__dirname, EXPO_PROJECT));
+  const { projectId, owner } = easProject(path.join(__dirname, EXPO_PROJECT));
   const firebasePlugins = ['@react-native-firebase/app', '@react-native-firebase/auth', '@react-native-google-signin/google-signin'];
   return {
     ...config,
+    ...(projectId && owner ? { owner } : {}),
     // Updates only reach builds with the same native code; the fingerprint changes when it does.
     runtimeVersion: { policy: 'fingerprint' },
     updates: projectId
