@@ -1,0 +1,5 @@
+# Always LF in the working tree, also on Windows (core.autocrlf=true): the EAS Update fingerprint
+# hashes native files byte for byte, so CRLF checkouts would change the runtime version.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

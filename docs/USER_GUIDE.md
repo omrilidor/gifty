@@ -158,8 +158,8 @@ Other options at the bottom of the card screen: **Edit card** (**עריכת כר
 
 ## 7. Expiry reminders
 
-Gifty sends a notification **30 days, 7 days and 1 day** before a card expires, so it doesn't go to
-waste. Cards without an expiry date and cards marked as used get no reminders.
+Gifty sends a notification at **09:00** in the morning **30 days and 7 days** before a card expires,
+and **on the expiry day itself** (the last day you can use it), so it doesn't go to waste. Cards without an expiry date and cards marked as used get no reminders.
 
 If you don't get reminders: open your phone's **Settings → Notifications → Gifty** and make sure
 notifications are on.
