@@ -151,6 +151,14 @@ Open the card. From there:
 - **Used all of it?** Tap **Mark as fully used** (**סימון כמומש במלואו**). The card moves to the
   **Used** tab. If that was a mistake, open it and tap **Mark as not used**.
 
+**Forgot to record it?** For a card with a redeem link, Gifty checks the gift's web page after you
+use the card (**Show at register**, **Copy**, or **Open redeem link**): about 2 minutes later, and
+once more after 15 minutes. If the page shows a lower balance and you didn't tap **I used some**,
+Gifty takes the difference off the card and adds it to the **History** as *"Per the gift page"*.
+- If you recorded the use yourself, Gifty doesn't check: your number counts.
+- It only checks while Gifty is open on the screen.
+- Not every gift page shows a balance. Then nothing changes.
+
 Other options at the bottom of the card screen: **Edit card** (**עריכת כרטיס**), **Archive**
 (**העברה לארכיון**: hides it without deleting) and **Delete** (**מחיקה**). Deleting can't be undone.
 

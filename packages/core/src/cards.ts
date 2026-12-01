@@ -148,3 +148,23 @@ export function splitPlaces(text: string): string[] {
   }
   return out;
 }
+
+/** What a balance read from the gift page means for the card. */
+export type BalanceCheck =
+  /** The page agrees with the app. */
+  | { kind: 'same'; balance: number }
+  /** The page shows less: `used` was spent somewhere the app didn't hear about. */
+  | { kind: 'lower'; balance: number; used: number }
+  /** The page shows more than the app (the site may not have caught up yet): leave the card alone. */
+  | { kind: 'higher'; balance: number }
+  /** The card had no amount: the page's balance becomes its value. */
+  | { kind: 'initial'; balance: number };
+
+/** Compares the balance the gift page shows with what the app has for the card. */
+export function compareBalance(card: Pick<GiftCard, 'amountInitial' | 'usage'>, balance: number): BalanceCheck {
+  const remaining = remainingAmount(card);
+  if (remaining === undefined) return { kind: 'initial', balance };
+  const diff = roundMoney(remaining - balance);
+  if (Math.abs(diff) < 0.01) return { kind: 'same', balance };
+  return diff > 0 ? { kind: 'lower', balance, used: diff } : { kind: 'higher', balance };
+}

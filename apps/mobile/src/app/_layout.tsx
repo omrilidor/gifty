@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo, type ReactNode } from 'react';
 import { AppLockProvider } from '../state/AppLock';
 import { AccountProvider, useAccount } from '../state/Account';
+import { BalanceWatchProvider } from '../components/BalanceCheck';
 import { InboxProvider } from '../state/Inbox';
 import type { CardRepository } from '../data/repository';
 import { CardsProvider } from '../state/CardsContext';
@@ -63,7 +64,9 @@ function SharedCards({ children }: { children: ReactNode }) {
   }, [householdId]);
   return (
     <CardsProvider repository={repository}>
-      <InboxProvider>{children}</InboxProvider>
+      <InboxProvider>
+        <BalanceWatchProvider>{children}</BalanceWatchProvider>
+      </InboxProvider>
     </CardsProvider>
   );
 }

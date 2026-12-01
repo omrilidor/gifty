@@ -114,7 +114,7 @@ string"; now handled, unreadable emails are skipped). Wife's import also set up 
 same day (non-owner write via IAM roles works: a synthetic test email became a card). The guide's
 raw links point at `main`, which lacks that fix until the branches are merged.
 
-**Stacked branches, pushed, not merged (merge in this order):**
+**Merged into `main`** (PR #5 = these three, PR #6 = reminders 30/7/0 at 09:00, PR #7 = balance from the gift page):
 1. `feature/device-credential-lock`: lock asks for the phone's PIN/pattern/password only (local module
    `apps/mobile/modules/device-credential`, framework BiometricPrompt with DEVICE_CREDENTIAL;
    expo-local-authentication removed).
@@ -138,8 +138,7 @@ to be sent by hand any more: JS → `eas update`, native → bump version/versio
 `publish-apk.mjs`.
 
 ## Next
-1. Owner: merge the stacked branches into `main` in order (1 → 2 → 3); then the Gmail guide's raw
-   links serve the fixed Code.gs.
+1. Publish the balance check (PR #7, JS only) over the air and test it on a real URL gift card.
 2. Both Gmail imports run (2026-12-01). Re-paste Code.gs on both accounts only when it changes.
 3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
 4. Phase 2 SMS is dropped: never add SMS permissions.
@@ -189,4 +188,6 @@ gift cards to the wallet automatically (no review step).
 App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local
 module `modules/device-credential`, BiometricPrompt with DEVICE_CREDENTIAL only; don't bring back
 expo-local-authentication, it always ORs in biometrics); user guide stays English only; Gmail import
-stays `in:inbox`. Still useful from the owner: more real samples in `samples/`.
+stays `in:inbox`.
+Balance from the gift page (`components/BalanceCheck.tsx`): only cards with a redeem link, only after
+a use (show at register / copy / open link), only if no use was recorded by hand; no check on open, no button. Still useful from the owner: more real samples in `samples/`.

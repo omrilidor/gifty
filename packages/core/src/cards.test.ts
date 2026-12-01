@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeTotals,
   cardState,
+  compareBalance,
   createCard,
   daysUntilExpiry,
   expiryState,
@@ -130,5 +131,22 @@ describe('fingerprint', () => {
   it('ignores whitespace and case differences', () => {
     expect(fingerprint('Your Code:  ABC 123')).toBe(fingerprint('your code: abc 123'));
     expect(fingerprint('a')).not.toBe(fingerprint('b'));
+  });
+});
+
+describe('compareBalance', () => {
+  const base = card({ id: 'bal', amountInitial: 200 });
+  it('spots money spent outside the app', () => {
+    expect(compareBalance(base, 120)).toEqual({ kind: 'lower', balance: 120, used: 80 });
+    const used = recordUsage(base, { id: 'u', at: today.toISOString(), amount: 50 }, today);
+    expect(compareBalance(used, 150)).toEqual({ kind: 'same', balance: 150 });
+    expect(compareBalance(used, 149.995)).toEqual({ kind: 'same', balance: 149.995 });
+    expect(compareBalance(used, 0)).toEqual({ kind: 'lower', balance: 0, used: 150 });
+  });
+  it('leaves the card alone when the page shows more', () => {
+    expect(compareBalance(base, 250)).toEqual({ kind: 'higher', balance: 250 });
+  });
+  it('gives a card without an amount the page balance', () => {
+    expect(compareBalance(card({ id: 'none' }), 75)).toEqual({ kind: 'initial', balance: 75 });
   });
 });

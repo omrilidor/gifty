@@ -9,6 +9,8 @@ export interface ParsedFields {
   code?: string;
   pin?: string;
   amount?: number;
+  /** What's left on the card now, only when a gift page says so (e.g. "Balance: ₪120"). */
+  balance?: number;
   /** Only set when the text names a currency. */
   currency?: string;
   /** YYYY-MM-DD */
@@ -120,6 +122,27 @@ export function extractAmount(text: string): { amount: number; currency?: string
   // The face value is almost always the first amount mentioned.
   valid.sort((a, b) => a.index - b.index);
   return { amount: valid[0].amount, currency: valid[0].currency };
+}
+
+/** "יתרה: ₪120", "יתרה לניצול 120 ש"ח", "Remaining balance: 120.50". */
+const BALANCE_LABEL = String.raw`(?:יתרה(?:\s+(?:לניצול|לשימוש|נוכחית|עדכנית|בכרטיס|בשובר))?|(?:current\s+|remaining\s+|available\s+)?balance)\s*[:：]?\s*`;
+
+/** The card's current balance, when the text names it. A bare number right after the label counts. */
+export function extractBalance(text: string): number | undefined {
+  const label = new RegExp(BALANCE_LABEL, 'gi');
+  for (const m of text.matchAll(label)) {
+    const rest = text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 30);
+    const withCurrency = new RegExp(String.raw`^(?:${CUR_BEFORE}\s?${NUM}|${NUM}\s?${CUR_AFTER})`, 'i').exec(rest);
+    const bare = new RegExp(String.raw`^${NUM}(?![\d./-])`).exec(rest);
+    let amount: number | undefined;
+    if (withCurrency) {
+      amount = withCurrency[2] !== undefined ? toNumber(withCurrency[2], withCurrency[3]) : toNumber(withCurrency[4], withCurrency[5]);
+    } else if (bare) {
+      amount = toNumber(bare[1], bare[2]);
+    }
+    if (amount !== undefined && amount >= 0 && amount < 100000) return amount;
+  }
+  return undefined;
 }
 
 function toNumber(intPart: string, frac?: string): number {

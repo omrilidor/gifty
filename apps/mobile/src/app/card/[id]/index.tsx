@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindo
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { cardState, expiryState, remainingAmount, type GiftCard } from '@gifty/core';
+import { useBalanceWatch } from '../../../components/BalanceCheck';
 import { Barcode } from '../../../components/Barcode';
 import { Button, Card, Input } from '../../../components/ui';
 import { expiryLabel, formatDate, formatMoney } from '../../../lib/format';
@@ -26,6 +27,7 @@ function CardDetail({ card }: { card: GiftCard }) {
   const [usingOpen, setUsingOpen] = useState(false);
   const [useAmount, setUseAmount] = useState('');
   const [useNote, setUseNote] = useState('');
+  const { cardUsed } = useBalanceWatch();
 
   const today = new Date();
   const state = cardState(card, today);
@@ -35,6 +37,7 @@ function CardDetail({ card }: { card: GiftCard }) {
 
   async function copy(what: 'code' | 'pin', value: string) {
     await Clipboard.setStringAsync(value);
+    cardUsed(card);
     setCopied(what);
     setTimeout(() => setCopied(null), 1500);
   }
@@ -125,7 +128,10 @@ function CardDetail({ card }: { card: GiftCard }) {
           {card.code || barcodeValue ? (
             <Button
               title={t('showAtRegister')}
-              onPress={() => router.push({ pathname: '/card/[id]/show', params: { id: card.id } })}
+              onPress={() => {
+                cardUsed(card);
+                router.push({ pathname: '/card/[id]/show', params: { id: card.id } });
+              }}
               style={{ marginTop: space.md }}
             />
           ) : null}
@@ -133,8 +139,12 @@ function CardDetail({ card }: { card: GiftCard }) {
       ) : null}
 
       {card.redeemUrl ? (
-        <Button kind="secondary" title={t('openLink')} onPress={() => Linking.openURL(card.redeemUrl!)} style={styles.gap} />
+        <Button kind="secondary" title={t('openLink')} onPress={() => {
+            cardUsed(card);
+            void Linking.openURL(card.redeemUrl!);
+          }} style={styles.gap} />
       ) : null}
+
 
       {/* Use */}
       {state === 'active' && remaining !== undefined ? (
