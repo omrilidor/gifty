@@ -94,7 +94,7 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
 - **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
   compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
-## Status (2026-11-30) — read this first in a new session
+## Status (2026-12-01) — read this first in a new session
 
 **On `main`** (PRs #1–#4): wallet sorted by expiry, filters, search, places; card screen (copy
 code/PIN, barcode/QR full-screen at max brightness, redeem link, partial use + history,
@@ -124,25 +124,24 @@ raw links point at `main`, which lacks that fix until the branches are merged.
    installer, REQUEST_INSTALL_PACKAGES), manifest/URL check in `packages/core/src/apkRelease.ts`,
    GitHub Releases on the public repo (owner chose this), app 1.1.0 / versionCode 2,
    `docs/APK_UPDATES.md`.
-None of these is built or tested on a phone yet.
+All three verified on both phones on 2026-12-01 (builds 2 and 3 from branch 3).
 
-**Installed:** the owner's Note20 runs a release APK built from `feature/gmail-import`; the wife's S23
-runs an older release. Next APK = branch 3 (contains 1 and 2), built after the owner's EAS setup;
-it should be the last APK sent by hand until native code changes.
+**Installed (2026-12-01):** both phones run build 3 (1.1.1) from `feature/gmail-auto-add`, installed
+through the in-app "New app version · Install" (verified on both), plus a no-change test OTA
+(verified on both: "updated 01/12/2026"). EAS: project `gifty` under the owner's expo team account,
+logged in on this PC; projectId + owner in the private `apps/mobile/expo-project.json`. No APK needs
+to be sent by hand any more: JS → `eas update`, native → bump version/versionCode, build,
+`publish-apk.mjs`.
 
 ## Next
-1. EAS is set up (2026-12-01): project `gifty` under the owner's expo team account, logged in on
-   this PC; projectId + owner in the private `apps/mobile/expo-project.json`. Next: build the release APK from `feature/gmail-auto-add`, install on
-   both phones (USB `adb install -r` for the Note20 keeps data; the S23 gets `Gifty.apk` by
-   WhatsApp), test the PIN/pattern-only lock, publish a test OTA update, record the runtime version
-   below.
+1. Owner: merge the stacked branches into `main` in order (1 → 2 → 3); then the Gmail guide's raw
+   links serve the fixed Code.gs.
 2. Both Gmail imports run (2026-12-01). Re-paste Code.gs on both accounts only when it changes.
 3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
 4. Phase 2 SMS is dropped: never add SMS permissions.
 
 Installed APKs' runtime version (fingerprint): build 2 (1.1.0, GitHub Release `apk-2`, published
-2026-12-01) = `ebd58fdac46e4249101a2ab4280d7cc0a282fdb7` (resolved right after the build; not yet
-confirmed by a real OTA). Build 3 (1.1.1, `apk-3`, a no-change test of the in-app APK update) has
+2026-12-01) = `ebd58fdac46e4249101a2ab4280d7cc0a282fdb7` (confirmed by a real OTA). Build 3 (1.1.1, `apk-3`, a no-change test of the in-app APK update) has
 the same fingerprint: version/versionCode aren't part of it.
 
 ## How to ship an app update
