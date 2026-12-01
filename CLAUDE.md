@@ -137,7 +137,9 @@ it should be the last APK sent by hand until native code changes.
 3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
 4. Phase 2 SMS is dropped: never add SMS permissions.
 
-Installed APKs' runtime version (fingerprint): not built yet.
+Installed APKs' runtime version (fingerprint): build 2 (1.1.0, GitHub Release `apk-2`, published
+2026-12-01) = `ebd58fdac46e4249101a2ab4280d7cc0a282fdb7` (resolved right after the build; not yet
+confirmed by a real OTA).
 
 ## How to ship an app update
 Details: `docs/OTA_UPDATES.md`. JS-only change → over the air, no APK:
