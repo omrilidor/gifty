@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { GmailSettings } from '../components/GmailSettings';
 import { SharingSettings } from '../components/SharingSettings';
+import { UpdateSettings } from '../components/UpdateSettings';
 import { Card } from '../components/ui';
 import { t } from '../lib/i18n';
 import { space, useTheme } from '../lib/theme';
@@ -42,6 +43,7 @@ export default function SettingsScreen() {
           />
         </View>
       </Card>
+      <UpdateSettings />
     </ScrollView>
   );
 }

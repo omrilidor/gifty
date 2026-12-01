@@ -14,7 +14,8 @@ interface CardsApi {
   cards: GiftCard[];
   loaded: boolean;
   getCard(id: string): GiftCard | undefined;
-  addCard(input: GiftCardInput): Promise<GiftCard>;
+  /** `id`: a fixed ID (Gmail import), so the same email always makes the same card. */
+  addCard(input: GiftCardInput, id?: string): Promise<GiftCard>;
   updateCard(id: string, changes: Partial<GiftCardInput>): Promise<void>;
   setStatus(id: string, status: GiftCard['status']): Promise<void>;
   recordUsage(id: string, amount: number, note?: string): Promise<void>;
@@ -56,8 +57,8 @@ export function CardsProvider({ children, repository }: { children: ReactNode; r
     cards,
     loaded,
     getCard,
-    async addCard(input) {
-      const card = createCard(input, randomUUID());
+    async addCard(input, id) {
+      const card = createCard(input, id ?? randomUUID());
       await repo.save(card);
       return card;
     },

@@ -10,7 +10,8 @@ export interface GmailPart {
   mimeType?: string;
   filename?: string;
   headers?: { name?: string; value?: string }[];
-  body?: { data?: string; attachmentId?: string };
+  /** `data`: base64url text from the REST API; the Apps Script advanced service may give a byte array. */
+  body?: { data?: string | number[]; attachmentId?: string };
   parts?: GmailPart[];
 }
 
@@ -20,8 +21,8 @@ export interface GmailMessage {
   payload?: GmailPart;
 }
 
-/** Decodes a part's base64url body using its charset (Apps Script does the actual decoding). */
-export type Decode = (base64url: string, charset: string) => string;
+/** Decodes a part's body (base64url text or bytes) using its charset (Apps Script does the actual decoding). */
+export type Decode = (data: string | number[], charset: string) => string;
 
 const KEYWORDS = [
   'מתנה', 'שובר', '"תו קנייה"', '"תווי קנייה"', '"כרטיס מתנה"', '"גיפט קארד"', '"קוד מימוש"',

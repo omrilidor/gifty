@@ -184,3 +184,9 @@ samples/
 
 # The Gmail import script is copied from GitHub into Apps Script, so its build is committed.
 !/gmail-sync/dist/
+
+# EAS project ID (keeps the public repo free of it; see docs/OTA_UPDATES.md)
+expo-project.json
+
+# Gradle output of the local Expo modules
+/apps/mobile/modules/*/android/build/

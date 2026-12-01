@@ -1,56 +1,95 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { pendingInbox, type InboxItem } from '@gifty/core';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { cardFromInboxItem, fillFromPage, planInboxImport, type InboxItem } from '@gifty/core';
+import { parseGiftPage, type PageSnapshot } from '@gifty/parser';
+import { LinkReader } from '../components/LinkReader';
+import { lang } from '../lib/i18n';
 import { useAccount } from './Account';
 import { useCards } from './CardsContext';
 
 interface InboxApi {
-  /** Gift emails waiting for review, newest first (ones already in the wallet left out). */
-  items: InboxItem[];
-  get(id: string): InboxItem | undefined;
-  markAdded(id: string, cardId: string): void;
-  dismiss(id: string): void;
+  /** Cards this phone added from Gmail since the banner was last closed. */
+  added: number;
+  clearAdded(): void;
 }
 
-const InboxContext = createContext<InboxApi>({ items: [], get: () => undefined, markAdded: () => {}, dismiss: () => {} });
+const InboxContext = createContext<InboxApi>({ added: 0, clearAdded: () => {} });
 
 // Firestore is only loaded when sharing is set up (see Account.tsx).
 const data = () => require('../data/inbox') as typeof import('../data/inbox');
 
-/** The "From Gmail" review list. Empty unless signed in and in a household. */
+/** A card added from a link-only email: its gift page is read next, to fill in the code. */
+interface PageToRead {
+  cardId: string;
+  url: string;
+  brandIsGuess: boolean;
+}
+
+/**
+ * Gmail import: turns each new gift email the Gmail script found into a card (owner decision:
+ * no review step), skipping gifts already in the wallet, then reads the gift link of cards whose
+ * email had no code. Does nothing unless signed in and in a household.
+ */
 export function InboxProvider({ children }: { children: ReactNode }) {
   const { householdId } = useAccount();
-  const { cards } = useCards();
+  const { cards, loaded, addCard, getCard, updateCard } = useCards();
   const [snapshot, setSnapshot] = useState<{ householdId: string; items: InboxItem[] } | null>(null);
+  const [added, setAdded] = useState(0);
+  const [toRead, setToRead] = useState<PageToRead[]>([]);
+  // Items already handled on this phone (the Firestore status change can take a moment to show).
+  const handled = useRef(new Set<string>());
 
   useEffect(() => {
     if (!householdId) return;
     return data().watchInbox(householdId, (items) => setSnapshot({ householdId, items }));
   }, [householdId]);
 
-  const items = useMemo(() => {
-    if (!householdId || snapshot?.householdId !== householdId) return [];
-    // The same gift can arrive twice (e.g. forwarded to the other person) or be in the wallet already.
-    const known = new Set(cards.flatMap((c) => [c.sourceHash, c.redeemUrl, c.code]).filter(Boolean));
-    const seen = new Set<string>();
-    return pendingInbox(snapshot.items).filter((i) => {
-      const keys = [i.sourceHash, i.fields.redeemUrl, i.fields.code].filter((k): k is string => !!k);
-      if (keys.some((k) => known.has(k) || seen.has(k))) return false;
-      keys.forEach((k) => seen.add(k));
-      return true;
-    });
-  }, [householdId, snapshot, cards]);
+  useEffect(() => {
+    // Wait for the wallet, so gifts already in it are recognised.
+    if (!householdId || !loaded || snapshot?.householdId !== householdId) return;
+    const fresh = snapshot.items.filter((i) => !handled.current.has(i.id));
+    if (!fresh.length) return;
+    fresh.forEach((i) => handled.current.add(i.id));
 
-  const api = useMemo<InboxApi>(
-    () => ({
-      items,
-      get: (id) => snapshot?.items.find((i) => i.id === id),
-      markAdded: (id, cardId) => householdId && data().markInboxItem(householdId, id, { status: 'added', cardId }),
-      dismiss: (id) => householdId && data().markInboxItem(householdId, id, { status: 'dismissed' }),
-    }),
-    [items, snapshot, householdId],
+    const plan = planInboxImport(fresh, cards);
+    for (const { item, cardId } of plan.duplicates) {
+      data().markInboxItem(householdId, item.id, { status: 'added', cardId });
+    }
+    const adding = plan.add.filter(({ cardId }) => !getCard(cardId));
+    const pages: PageToRead[] = [];
+    void Promise.all(
+      adding.map(async ({ item, cardId }) => {
+        const input = cardFromInboxItem(item);
+        await addCard(input, cardId);
+        data().markInboxItem(householdId, item.id, { status: 'added', cardId });
+        if (!input.code && input.redeemUrl) pages.push({ cardId, url: input.redeemUrl, brandIsGuess: !item.fields.brand });
+      }),
+    )
+      .catch((e) => console.warn('Gmail import failed', e))
+      .then(() => {
+        if (adding.length) setAdded((n) => n + adding.length);
+        if (pages.length) setToRead((q) => [...q, ...pages]);
+      });
+  }, [householdId, loaded, snapshot, cards, addCard, getCard]);
+
+  const reading = toRead[0];
+  const onPageRead = (page: PageSnapshot | null) => {
+    if (!reading) return;
+    setToRead((q) => q.slice(1));
+    const result = page ? parseGiftPage(page, { lang }) : null;
+    const card = getCard(reading.cardId);
+    if (!result?.isGiftCard || !card) return;
+    const changes = fillFromPage(card, result.fields, reading.brandIsGuess);
+    if (Object.keys(changes).length) {
+      updateCard(card.id, changes).catch((e) => console.warn('Filling a Gmail card from its link failed', e));
+    }
+  };
+
+  return (
+    <InboxContext.Provider value={{ added, clearAdded: () => setAdded(0) }}>
+      {children}
+      {reading ? <LinkReader key={reading.cardId} url={reading.url} onDone={onPageRead} /> : null}
+    </InboxContext.Provider>
   );
-
-  return <InboxContext.Provider value={api}>{children}</InboxContext.Provider>;
 }
 
 export function useInbox(): InboxApi {

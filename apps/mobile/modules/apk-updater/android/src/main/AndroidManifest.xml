@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets Gifty open the system installer for a new Gifty APK it downloaded. Android still asks
+         the user (once: "Allow from this source", then "Update" every time). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <provider
+            android:name="io.github.omrilidor.gifty.apkupdater.ApkUpdaterFileProvider"
+            android:authorities="${applicationId}.apkupdater"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/apk_updater_paths" />
+        </provider>
+    </application>
+</manifest>

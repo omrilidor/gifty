@@ -34,16 +34,19 @@ Gifty isn't in the Google Play Store. You install it from a file called **`Gifty
    **Install anyway**. This shows up because the app isn't from the Play Store.
 6. Tap **Open**. Gifty is now in your apps list like any other app.
 
-**Updating to a new version:** do the same with the new `Gifty.apk`. Tapping **Install** replaces
-the old version, and your cards stay.
+**Updates:** most new versions arrive by themselves over the internet. When one has downloaded,
+the main screen shows **"A new version is ready"** (**"גרסה חדשה מוכנה"**). Tap **Restart**, or
+just keep going: it starts the next time you open Gifty. Only rarely (bigger changes) will you get
+a new `Gifty.apk` again. Then do the same as above: tapping **Install** replaces the old version,
+and your cards stay.
 
 ---
 
 ## 2. First time you open it
 
 1. **Allow notifications** when Gifty asks. That's how it reminds you before a card expires.
-2. **Unlock Gifty** the same way you unlock your phone: fingerprint, PIN or pattern. Gifty locks
-   itself because it holds gift card codes, which are like cash.
+2. **Unlock Gifty** with your phone's PIN, pattern or password. Fingerprint and face are not
+   accepted, on purpose. Gifty locks itself because it holds gift card codes, which are like cash.
    - It asks again every time you open it, and after you've been away from it for a minute.
    - You can turn the lock off in [Settings](#8-settings).
 
@@ -112,11 +115,13 @@ Fill in the fields yourself and tap **Save**. Only **Name** is required.
 
 ### From your Gmail, automatically
 
-Once the [Gmail import](GMAIL_IMPORT.md) is set up, gift card emails show up on the main screen as
-**"📬 New from Gmail"** (**חדשים מ-Gmail**). Tap **Review**, then for each one:
-- **Add to wallet** (**הוספה לארנק**): the card form opens already filled in. If the email only had
-  a link, Gifty opens it and fills in the code. Check it and tap **Save**.
-- **Not a gift card** (**זה לא כרטיס מתנה**): hides it.
+Once the [Gmail import](GMAIL_IMPORT.md) is set up, Gifty adds the gift cards it finds in your Gmail
+to the wallet by itself, and the main screen says **"📬 Added 2 gift cards from Gmail"**
+(**"נוספו 2 כרטיסי מתנה מ-Gmail"**). Tap it to close it.
+- If the email only had a link, Gifty opens the link in the background and fills in the code.
+- Gifts already in the wallet aren't added twice.
+- Open each new card once and check it. If one isn't a real gift card, delete it; it won't come back.
+- A card without a code: **Edit** → **Fill in from the link**, or type the code.
 
 ---
 
@@ -172,6 +177,8 @@ Tap **⚙️** on the main screen.
   ([setup guide](GMAIL_IMPORT.md)).
 - **Lock Gifty** (**נעילת גיפטי**): turns the lock on or off. Turning it off asks you to unlock
   first, so someone holding your unlocked phone can't just switch it off.
+- **App updates** (**עדכוני אפליקציה**): shows which version you have. **Check for updates**
+  looks for a new one right away; if it finds one, tap **Restart**.
 
 ---
 
@@ -193,7 +200,8 @@ Tap **⚙️** on the main screen.
 |---|---|
 | **"Installing apps from this source is blocked"** | Tap **Settings → Allow from this source**, go back, tap **Install** |
 | **"App not installed"** when updating | A new version must come from the same person or build as the old one. If it keeps failing: uninstall Gifty and install it again. Shared cards come back after you sign in |
-| **The lock doesn't appear or says it's unavailable** | Set up a screen lock (PIN, pattern or fingerprint) in the phone's **Settings → Lock screen** |
+| **The lock doesn't appear or says it's unavailable** | Set up a screen lock (PIN, pattern or password) in the phone's **Settings → Lock screen** |
+| **"Couldn't check for updates"** | Check the internet connection and try again. Updates also arrive on their own |
 | **"Google sign-in isn't set up for this app yet"** | The app's settings in Firebase are missing a step. Ask whoever set up Gifty |
 | **"Couldn't sign in"** | Check the internet connection and try again |
 | **"That code doesn't exist" / "has expired"** | Check the code, or make a new one on the first phone |

@@ -87,58 +87,85 @@ Use `npx expo install <pkg>` (not npm add) for anything native in `apps/mobile`.
   `cd apps/mobile/android && gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
   (~15 min) → `app/build/outputs/apk/release/app-release.apk`, sideloaded as `Gifty.apk`. Debug and
   release have different signatures: switching a phone between them needs an uninstall. Stop Metro
-  before `expo prebuild` (its file watcher locks `android/` → EBUSY).
+  before `expo prebuild` (its file watcher locks `android/` → EBUSY). Same EBUSY if the agent's own
+  PowerShell/Bash session has its working directory inside `android/` (it persists between calls):
+  `Set-Location`/`cd` to the repo root first; use `gradlew -p <android dir>` instead of cd-ing in.
+  After a build, `gradlew --stop` before the next one if Gradle can't delete a jar in node_modules.
 - **Firebase BoM pinned to 34.19.0** (`plugins/withFirebaseBom.js`): BoM 35 (firebase-auth 25) is
   compiled with Kotlin 2.4 and RN 0.88 builds with Kotlin 2.2 → "incompatible version of Kotlin".
 
-## Status (2026-11-30) — read this first in a new session
+## Status (2026-12-01) — read this first in a new session
 
-**On `main`** (PRs #1–#3): wallet sorted by expiry, filters, search, places; card screen (copy
+**On `main`** (PRs #1–#4): wallet sorted by expiry, filters, search, places; card screen (copy
 code/PIN, barcode/QR full-screen at max brightness, redeem link, partial use + history,
 used/archive, edit/delete); add by hand, by pasting a message, or from a gift link (hidden WebView
 `components/LinkReader.tsx` + `parseGiftPage`, verified on a real GoGift link on both phones);
-expiry reminders 30/7/1 days; app lock with the phone's own unlock (fingerprint/PIN/pattern, relocks
-after 60 s); Hebrew/English UI; NIS only; Google sign-in + shared household with a 1-day invite code
-+ Firestore sync (working on both phones); signed release APK; expo lint; 16+ rules tests;
-`docs/USER_GUIDE.md`.
+expiry reminders 30/7/1 days; app lock; Hebrew/English UI; NIS only; Google sign-in + shared
+household with a 1-day invite code + Firestore sync (working on both phones); signed release APK;
+expo lint; rules tests; `docs/USER_GUIDE.md`; Gmail import (`gmail-sync` Apps Script + inbox rules,
+`docs/GMAIL_IMPORT.md`). 2026-12-01: rules published, wife granted the IAM roles, **owner's Gmail
+import ran for real** ("Checked 25 emails, sent 2", Firestore write OK) with the fixed Code.gs from
+`feature/gmail-auto-add` (the Apps Script Gmail service gave a body as bytes → "Could not decode
+string"; now handled, unreadable emails are skipped). Wife's import also set up and verified the
+same day (non-owner write via IAM roles works: a synthetic test email became a card). The guide's
+raw links point at `main`, which lacks that fix until the branches are merged.
 
-**Branch `feature/gmail-import`** (pushed, NOT merged, no PR yet): parser fixes from the owner's real
-samples (MM/YY expiry, קוד אימות = PIN, no header/forward dates, links end at `]`); `gmail-sync`
-Apps Script (+ committed `dist/`); "From Gmail" review list in the app (`state/Inbox.tsx`,
-`app/inbox.tsx`, wallet banner, Settings → Gmail import → copies Config.gs); inbox rules + tests (19);
-`docs/GMAIL_IMPORT.md`. Simulated end-to-end on the real samples with mocked Apps Script; **never run
-in real Apps Script yet** — the untested part is the Firestore write permission (IAM roles +
-`X-Goog-User-Project` header). If it fails, the owner will paste the script's error.
+**Stacked branches, pushed, not merged (merge in this order):**
+1. `feature/device-credential-lock`: lock asks for the phone's PIN/pattern/password only (local module
+   `apps/mobile/modules/device-credential`, framework BiometricPrompt with DEVICE_CREDENTIAL;
+   expo-local-authentication removed).
+2. `feature/ota-updates` (on top of 1): expo-updates ~58.0.23, fingerprint runtime version, channel via
+   `updates.requestHeaders`, project ID in git-ignored `apps/mobile/expo-project.json`; wallet
+   "A new version is ready" banner, Settings → App updates; `docs/OTA_UPDATES.md`.
+3. `feature/gmail-auto-add` (on top of 2): the app turns new inbox items into cards by itself (card ID
+   `gmail-<gmailId>`, dedupe via `planInboxImport` in `packages/core/src/inbox.ts`), reads the gift
+   link of link-only cards to fill the code; the review screen is gone. Also (2026-12-01) in-app
+   APK updates: local module `apps/mobile/modules/apk-updater` (download + FileProvider + system
+   installer, REQUEST_INSTALL_PACKAGES), manifest/URL check in `packages/core/src/apkRelease.ts`,
+   GitHub Releases on the public repo (owner chose this), app 1.1.0 / versionCode 2,
+   `docs/APK_UPDATES.md`.
+All three verified on both phones on 2026-12-01 (builds 2 and 3 from branch 3).
 
-**Installed:** the owner's Note20 runs the release APK built from `feature/gmail-import`
-(2026-11-30). The wife's S23 still runs the previous release (owner will send the new `Gifty.apk`
-from the Desktop). Debug/test builds are no longer used on the phones.
+**Installed (2026-12-01):** both phones run build 3 (1.1.1) from `feature/gmail-auto-add`, installed
+through the in-app "New app version · Install" (verified on both), plus a no-change test OTA
+(verified on both: "updated 01/12/2026"). EAS: project `gifty` under the owner's expo team account,
+logged in on this PC; projectId + owner in the private `apps/mobile/expo-project.json`. No APK needs
+to be sent by hand any more: JS → `eas update`, native → bump version/versionCode, build,
+`publish-apk.mjs`.
 
 ## Next
-1. **Owner steps (waiting on them):** merge `feature/gmail-import` (they may ask you to do it: open a
-   PR and `gh pr merge`), publish the updated `firebase/firestore.rules` in the Firebase console
-   (adds `inbox`), send the new APK to the wife, then follow `docs/GMAIL_IMPORT.md` — owner does
-   step 1 (IAM roles for the wife), then each of them steps 2–4. Help debug the first real run.
-2. **Open question to the owner:** gift emails already in the wallet are hidden from "From Gmail"
-   (dedupe by sourceHash / redeemUrl / code in `state/Inbox.tsx`). The owner tests with a GoGift
-   gift already in the wallet and expected to see it; offered to show such items as "Already in your
-   wallet" (dismissable) instead. Not answered yet.
-3. Gmail import only searches `in:inbox` — archived gift mail is missed. Owner said "only the
-   incoming part"; ask before widening to `-from:me` without `in:inbox`.
-4. Nice to have: Hebrew version of the user guide (offered, not requested); EAS/OTA updates; Phase 4
-   (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
-5. Phase 2 SMS is dropped: never add SMS permissions.
+1. Owner: merge the stacked branches into `main` in order (1 → 2 → 3); then the Gmail guide's raw
+   links serve the fixed Code.gs.
+2. Both Gmail imports run (2026-12-01). Re-paste Code.gs on both accounts only when it changes.
+3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.
+4. Phase 2 SMS is dropped: never add SMS permissions.
+
+Installed APKs' runtime version (fingerprint): build 2 (1.1.0, GitHub Release `apk-2`, published
+2026-12-01) = `ebd58fdac46e4249101a2ab4280d7cc0a282fdb7` (confirmed by a real OTA). Build 3 (1.1.1, `apk-3`, a no-change test of the in-app APK update) has
+the same fingerprint: version/versionCode aren't part of it.
 
 ## How to ship an app update
+Details: `docs/OTA_UPDATES.md`. JS-only change → over the air, no APK:
 1. Code on a `feature/...` branch; `npm run typecheck && npm test && npm run lint`.
+2. Check the fingerprint: `cd apps/mobile && npx expo-updates runtimeversion:resolve --platform android`.
+   Same as the installed APKs' runtime version (below) → publish from `apps/mobile` on this PC (needs
+   the private `google-services.json` + `expo-project.json`, else the fingerprint differs):
+   `npx eas-cli@latest update --channel production --environment production --platform android --message "..."`.
+   Phones download it on start/resume and show "A new version is ready, Restart".
+
+Native change (fingerprint changed: native package, plugin, `modules/`, app.json native settings,
+SDK) → new APK, then record the new runtime version here:
+1. Same checks as above.
 2. If native packages changed: stop Metro, `cd apps/mobile && npx expo prebuild --platform android
    --no-install` (plugins restore CMake / BoM / signing settings).
 3. `cd apps/mobile/android && gradlew.bat app:assembleRelease -x lint -x test
    -PreactNativeArchitectures=arm64-v8a` (JAVA_HOME = Android Studio's jbr, ANDROID_HOME =
    %LOCALAPPDATA%\Android\Sdk). ~3 min warm, ~15 min cold.
-4. Copy `app/build/outputs/apk/release/app-release.apk` to `C:/Users/10/OneDrive/Desktop/Gifty.apk`.
-   If the Note20 is on USB: `adb install -r <apk>` (keeps data). The wife's phone: owner sends the
-   APK by WhatsApp as a Document.
+   Before building, bump `version` and `android.versionCode` in `app.json`.
+4. Publish it: `cd apps/mobile && node scripts/publish-apk.mjs "what's new"` → GitHub Release
+   `apk-<versionCode>`; phones on build ≥ 2 show "New app version · Install" and update in place
+   (data stays). See `docs/APK_UPDATES.md`. Older builds: copy the APK to the Desktop and send it by
+   WhatsApp as a Document. (USB debugging couldn't be turned on on the Note20 on 2026-12-01.)
 5. Changed `firestore.rules`? The owner must publish them in the console (no CLI deploy set up).
 6. Changed the parser? `npm run build:gmail` and commit `gmail-sync/dist`; users re-paste Code.gs.
 
@@ -153,6 +180,9 @@ Phones: Samsung Galaxy Note20 (owner, unlocks with pattern) and Galaxy S23 (wife
 One UI, Android 13+ → modern BiometricPrompt.
 
 Owner decisions: reminders 30/7/1 days, lock relocks after 60 s, NIS only, card screen layout OK,
-no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only.
-Not decided yet: app language (currently follows the phone), whether face unlock is allowed (it is
-now), lock on by default (it is). Still useful from the owner: more real samples in `samples/`.
+no SMS reading (security), Gmail import reads incoming (inbox) mail only, read-only, and adds found
+gift cards to the wallet automatically (no review step).
+App language follows the phone; the lock is on by default; fingerprint/face are NOT allowed (local
+module `modules/device-credential`, BiometricPrompt with DEVICE_CREDENTIAL only; don't bring back
+expo-local-authentication, it always ORs in biometrics); user guide stays English only; Gmail import
+stays `in:inbox`. Still useful from the owner: more real samples in `samples/`.

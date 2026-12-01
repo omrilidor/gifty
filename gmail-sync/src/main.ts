@@ -2,7 +2,7 @@
  * Gifty Gmail import, running as Google Apps Script in your own Gmail account.
  *
  * Every 15 minutes it searches the mail you RECEIVED for gift cards and adds what it finds to the
- * "From Gmail" review list in the app. It only reads mail (gmail.readonly); it never sends,
+ * "From Gmail" inbox, which the app turns into cards. It only reads mail (gmail.readonly); it never sends,
  * changes, labels or deletes anything. Setup steps: docs/GMAIL_IMPORT.md.
  */
 import type { InboxItem } from '@gifty/core';
@@ -48,9 +48,20 @@ function config(): Config {
   return c;
 }
 
-function decode(data: string, charset: string): string {
-  const padded = data + '='.repeat((4 - (data.length % 4)) % 4);
-  const blob = Utilities.newBlob(Utilities.base64DecodeWebSafe(padded));
+/**
+ * The advanced Gmail service hands a body's bytes over either as a byte array (it decodes the API's
+ * base64 itself) or as base64 text. Accept both; for text, accept standard or web-safe base64 with
+ * or without padding and line breaks.
+ */
+function decode(data: string | number[], charset: string): string {
+  let bytes: number[];
+  if (Array.isArray(data)) {
+    bytes = data;
+  } else {
+    const clean = data.replace(/[\s=]/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    bytes = Utilities.base64DecodeWebSafe(clean + '='.repeat((4 - (clean.length % 4)) % 4));
+  }
+  const blob = Utilities.newBlob(bytes);
   try {
     return blob.getDataAsString(charset);
   } catch {
@@ -94,6 +105,7 @@ export function scan(): void {
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   let checked = 0;
   let added = 0;
+  let skipped = 0;
   let pageToken: string | undefined;
   let finished = true;
   do {
@@ -104,15 +116,22 @@ export function scan(): void {
         break;
       }
       checked++;
-      const msg = Gmail.Users.Messages.get('me', id, { format: 'full' });
-      const item = toInboxItem(msg, { decode, today, lang: cfg.lang ?? 'he', receivedBy: cfg.name });
+      let item: ReturnType<typeof toInboxItem> = null;
+      try {
+        const msg = Gmail.Users.Messages.get('me', id, { format: 'full' });
+        item = toInboxItem(msg, { decode, today, lang: cfg.lang ?? 'he', receivedBy: cfg.name });
+      } catch (e) {
+        // One unreadable email must not stop the whole search. Log no content, only the error.
+        skipped++;
+        console.warn(`Skipped an email that couldn't be read: ${String(e).slice(0, 200)}`);
+      }
       if (item && createItem(cfg, id, item)) added++;
     }
     pageToken = finished ? page.nextPageToken : undefined;
   } while (pageToken);
   // A long first run continues next time (emails already added are skipped).
   if (finished) props.setProperty(BACKFILLED, '1');
-  console.log(`Checked ${checked} emails, added ${added} to Gifty's review list${finished ? '' : ' (more next run)'}.`);
+  console.log(`Checked ${checked} emails, sent ${added} new gift emails to Gifty${skipped ? `, skipped ${skipped} unreadable` : ''}${finished ? '' : ' (more next run)'}.`);
 }
 
 /** Run this once: checks the setup, starts the 15-minute schedule and does a first search. */

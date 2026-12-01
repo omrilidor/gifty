@@ -42,7 +42,6 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen name="settings" options={{ title: t('settings') }} />
-          <Stack.Screen name="inbox" options={{ title: t('inboxTitle') }} />
           <Stack.Screen name="card/new" options={{ title: t('addCard'), presentation: 'modal' }} />
           <Stack.Screen name="card/[id]/index" options={{ title: '' }} />
           <Stack.Screen name="card/[id]/edit" options={{ title: t('editCard'), presentation: 'modal' }} />

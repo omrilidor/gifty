@@ -718,8 +718,14 @@ ${body}`, !!parsed.fields.code)) return null;
     return c;
   }
   function decode(data, charset) {
-    const padded = data + "=".repeat((4 - data.length % 4) % 4);
-    const blob = Utilities.newBlob(Utilities.base64DecodeWebSafe(padded));
+    let bytes;
+    if (Array.isArray(data)) {
+      bytes = data;
+    } else {
+      const clean = data.replace(/[\s=]/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+      bytes = Utilities.base64DecodeWebSafe(clean + "=".repeat((4 - clean.length % 4) % 4));
+    }
+    const blob = Utilities.newBlob(bytes);
     try {
       return blob.getDataAsString(charset);
     } catch {
@@ -759,6 +765,7 @@ ${body}`, !!parsed.fields.code)) return null;
     const today = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
     let checked = 0;
     let added = 0;
+    let skipped = 0;
     let pageToken;
     let finished = true;
     do {
@@ -769,14 +776,20 @@ ${body}`, !!parsed.fields.code)) return null;
           break;
         }
         checked++;
-        const msg = Gmail.Users.Messages.get("me", id, { format: "full" });
-        const item = toInboxItem(msg, { decode, today, lang: (_b = cfg.lang) != null ? _b : "he", receivedBy: cfg.name });
+        let item = null;
+        try {
+          const msg = Gmail.Users.Messages.get("me", id, { format: "full" });
+          item = toInboxItem(msg, { decode, today, lang: (_b = cfg.lang) != null ? _b : "he", receivedBy: cfg.name });
+        } catch (e) {
+          skipped++;
+          console.warn(`Skipped an email that couldn't be read: ${String(e).slice(0, 200)}`);
+        }
         if (item && createItem(cfg, id, item)) added++;
       }
       pageToken = finished ? page.nextPageToken : void 0;
     } while (pageToken);
     if (finished) props.setProperty(BACKFILLED, "1");
-    console.log(`Checked ${checked} emails, added ${added} to Gifty's review list${finished ? "" : " (more next run)"}.`);
+    console.log(`Checked ${checked} emails, sent ${added} new gift emails to Gifty${skipped ? `, skipped ${skipped} unreadable` : ""}${finished ? "" : " (more next run)"}.`);
   }
   function setup() {
     config();
