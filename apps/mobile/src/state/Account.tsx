@@ -119,6 +119,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         const { getAuth, signOut } = auth();
+        // Stop the other phone's "new card" notifications reaching this phone. Firestore only answers
+        // once the server has it, so don't wait long when offline.
+        if (user && householdId) {
+          const { removeDevice } = require('../data/devices') as typeof import('../data/devices');
+          const removed = removeDevice(householdId, user.uid).catch(() => undefined);
+          await Promise.race([removed, new Promise((resolve) => setTimeout(resolve, 3000))]);
+        }
         await google().GoogleSignin.signOut().catch(() => undefined);
         await signOut(getAuth());
       },

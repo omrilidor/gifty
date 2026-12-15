@@ -3,6 +3,7 @@ rules_version = '2';
 // Gifty data layout
 //   households/{householdId}                 { members: [uid, uid], createdBy, createdAt }
 //   households/{householdId}/cards/{cardId}  GiftCard (see packages/core/src/model.ts)
+//   households/{householdId}/devices/{uid}   { token, lang, updatedAt } (push address of that member's phone)
 //   invites/{code}                           { householdId, createdBy, expiresAt }
 //
 // Only household members can see or change its cards. No email addresses or other personal
@@ -59,6 +60,18 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cardId'])
           && request.resource.data.status in ['added', 'dismissed'];
         allow create, delete: if false;
+      }
+
+      // Each member's phone push address, so a card added on one phone notifies the other.
+      // Members read them; each person writes only their own.
+      match /devices/{uid} {
+        allow read: if isMember(householdId);
+        allow create, update: if isMember(householdId) && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['token', 'lang', 'updatedAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0 && request.resource.data.token.size() <= 200
+          && request.resource.data.lang in ['he', 'en'];
+        allow delete: if isMember(householdId) && request.auth.uid == uid;
       }
     }
 

@@ -75,6 +75,10 @@ Good to know:
 - Cards that were already on either phone are copied into the shared list.
 - Changes show up on the other phone within a few seconds. Without internet, you can still see and
   add cards; they're sent when you're back online.
+- When one of you adds a card (by hand, pasted, from a link or from Gmail), the other phone gets a
+  notification, like **"New card: Fox (₪200) · Added by Dana"**. Tap it to open the card. Each
+  phone starts getting them after it opens Gifty once while signed in. To turn them off: phone
+  **Settings → Notifications → Gifty → Cards added on the other phone**.
 - A shared list holds two people.
 
 ---
@@ -196,6 +200,8 @@ Tap **⚙️** on the main screen.
   private Firebase database, which nobody else can read.
 - Gifty **never reads your text messages (SMS)**. You decide what to add by pasting it.
 - When a link is read, your phone opens it just like your browser would. It isn't sent anywhere else.
+- A "new card" notification to the other phone carries only the store and amount, never the code
+  or PIN. It travels through Expo's and Google's free push services.
 - The [Gmail import](GMAIL_IMPORT.md) only looks at **mail you received**, never mail you sent,
   and it can only read, never send, change or delete anything.
 - Treat gift card codes like cash: keep the app lock on.
