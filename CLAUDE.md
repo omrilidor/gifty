@@ -138,11 +138,12 @@ to be sent by hand any more: JS → `eas update`, native → bump version/versio
 `publish-apk.mjs`.
 
 ## Next
-0. "New card" notifications to the other phone (`feature/partner-notifications`, JS only, fingerprint
-   unchanged on 15-12-2026): phone-to-phone through Expo's free push service, push addresses in
-   `households/{id}/devices/{uid}`. Before it works the owner must upload an FCM V1 service account
-   key to EAS and publish the rules (`docs/PUSH_NOTIFICATIONS.md`); then OTA, open the app on both
-   phones, add a test card. Pasted discount coupons (`feature/paste-coupons`, PR #10): Gmail import
+0. Done 15-12-2026, published over the air and **verified on both phones**: "new card" notifications
+   to the other phone (PR #11; phone-to-phone through Expo's free push service, push addresses in
+   `households/{id}/devices/{uid}`, setup in `docs/PUSH_NOTIFICATIONS.md`). The FCM V1 key is a
+   send-only service account `gifty-push` (key file in `C:/Users/10/.gifty/`, uploaded to EAS with
+   `eas credentials -p android`; the expo.dev web page wanted a keystore first, the CLI didn't).
+   Rules with the `devices` block are published. Also pasted discount coupons (PR #10); Gmail import
    stays gift cards only (owner decision 15-12-2026).
 1. Publish the balance check (PR #7, JS only) over the air and test it on a real URL gift card.
 2. Both Gmail imports run (2026-12-01). Re-paste Code.gs on both accounts only when it changes.
