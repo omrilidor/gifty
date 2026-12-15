@@ -142,6 +142,8 @@ export function toInboxItem(msg: GmailMessage, opts: ToItemOptions): Omit<InboxI
   const all = [subject, body, ...links].join('\n');
   const parsed = parseGiftMessage(all, { source: 'gmail', lang: opts.lang ?? 'he', now: opts.now });
   if (!looksLikeReceivedGift(`${subject}\n${body}`, !!parsed.fields.code)) return null;
+  // A discount coupon ("40% הנחה", a code, no money on it) is added only by pasting it (owner decision).
+  if (parsed.fields.discount !== undefined && parsed.fields.amount === undefined) return null;
   // Clear gift wording plus a link is enough even from an unknown sender: someone reviews it anyway.
   if (!parsed.isGiftCard && !parsed.fields.code && !parsed.fields.redeemUrl) return null;
   const fields = { ...parsed.fields };

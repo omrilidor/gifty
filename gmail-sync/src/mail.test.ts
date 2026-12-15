@@ -87,6 +87,12 @@ describe('reading an email', () => {
     expect(toInboxItem(msg, opts)).toBeNull();
   });
 
+  it('skips discount coupons (those are added only by pasting them)', () => {
+    const body =
+      'הקוד האישי שלכם 90000012345678 להנחה של 40% בכל הסניפים, עד 31/12/2026.\nההטבה אינה תקפה ברכישת כרטיס מתנה.';
+    expect(toInboxItem(message('Shop <news@shop.example>', 'הטבה אישית', [part('text/plain', body)]), opts)).toBeNull();
+  });
+
   it('skips cards that already expired', () => {
     const msg = message('Gifts <no-reply@gifts.example>', 'קיבלת כרטיס מתנה', [
       part('text/plain', 'קיבלת כרטיס מתנה בשווי 100 ₪. קוד שובר: 9999-0000-1111 בתוקף עד 01/01/2025'),

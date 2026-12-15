@@ -44,6 +44,8 @@ export const VENDORS: Vendor[] = [
   brand('Golf', ['golf', 'גולף'], ['golf-il.co.il']),
   brand('Renuar', ['renuar', 'רנואר'], ['renuar.co.il']),
   brand('Zara', ['zara', 'זארה'], ['zara.com']),
+  // No domain: the Gmail search would then fetch every Nike promotion just to skip it.
+  brand('Nike', ['nike', 'נייקי']),
   brand('H&M', ['h&m', 'אייץ אנד אם', 'אייץ׳ אנד אם'], ['hm.com'], 'H&M'),
   brand('Terminal X', ['terminal x', 'terminalx', 'טרמינל איקס', 'טרמינל x'], ['terminalx.com']),
   brand('Adika', ['adika', 'עדיקה'], ['adikastyle.com']),
