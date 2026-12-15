@@ -8,6 +8,7 @@ import { BalanceWatchProvider } from '../components/BalanceCheck';
 import { InboxProvider } from '../state/Inbox';
 import type { CardRepository } from '../data/repository';
 import { CardsProvider } from '../state/CardsContext';
+import { OpenCardFromNotification, usePartnerNotifications } from '../state/PartnerNotifications';
 import { t } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 
@@ -62,11 +63,13 @@ function SharedCards({ children }: { children: ReactNode }) {
     const { FirestoreCardRepository } = require('../data/firestoreRepository') as typeof import('../data/firestoreRepository');
     return new FirestoreCardRepository(householdId, (e) => console.warn('Sync error', e));
   }, [householdId]);
+  const onCardAdded = usePartnerNotifications();
   return (
-    <CardsProvider repository={repository}>
+    <CardsProvider repository={repository} onCardAdded={onCardAdded}>
       <InboxProvider>
         <BalanceWatchProvider>{children}</BalanceWatchProvider>
       </InboxProvider>
+      <OpenCardFromNotification />
     </CardsProvider>
   );
 }

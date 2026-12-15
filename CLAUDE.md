@@ -24,7 +24,7 @@ incoming Gmail (no SMS reading: owner decision, phishing risk) or are added by h
   `households/{id}/inbox/{gmailId}` via Firestore REST with `ScriptApp.getOAuthToken()` +
   `X-Goog-User-Project` (needs IAM Cloud Datastore User + Service Usage Consumer for non-owners).
   Pure logic in `src/mail.ts` (vitest). Setup: `docs/GMAIL_IMPORT.md`. Rebuild after parser changes.
-- `firebase/` — `firestore.rules` (households / invites / cards) + `tests/rules.test.ts` (16 emulator
+- `firebase/` — `firestore.rules` (households / invites / cards / inbox / devices) + `tests/rules.test.ts` (22 emulator
   tests, project `demo-gifty`, no login). Rules changes must be published by hand in the console.
 
 Workspace packages export raw TypeScript (`main: src/index.ts`); Metro and vitest consume it directly.
@@ -138,6 +138,12 @@ to be sent by hand any more: JS → `eas update`, native → bump version/versio
 `publish-apk.mjs`.
 
 ## Next
+0. "New card" notifications to the other phone (`feature/partner-notifications`, JS only, fingerprint
+   unchanged on 15-12-2026): phone-to-phone through Expo's free push service, push addresses in
+   `households/{id}/devices/{uid}`. Before it works the owner must upload an FCM V1 service account
+   key to EAS and publish the rules (`docs/PUSH_NOTIFICATIONS.md`); then OTA, open the app on both
+   phones, add a test card. Pasted discount coupons (`feature/paste-coupons`, PR #10): Gmail import
+   stays gift cards only (owner decision 15-12-2026).
 1. Publish the balance check (PR #7, JS only) over the air and test it on a real URL gift card.
 2. Both Gmail imports run (2026-12-01). Re-paste Code.gs on both accounts only when it changes.
 3. Nice to have: Phase 4 (share-to-Gifty, camera scan) and Phase 5 polish from `docs/DEV_PLAN.md`.

@@ -24,8 +24,21 @@ interface CardsApi {
 
 const CardsContext = createContext<CardsApi | null>(null);
 
-export function CardsProvider({ children, repository }: { children: ReactNode; repository?: CardRepository }) {
+export function CardsProvider({
+  children,
+  repository,
+  onCardAdded,
+}: {
+  children: ReactNode;
+  repository?: CardRepository;
+  /** After a card is added on this phone (by hand, pasted, from a link or from Gmail). */
+  onCardAdded?: (card: GiftCard) => void;
+}) {
   const repo = useMemo(() => repository ?? new LocalCardRepository(), [repository]);
+  const onCardAddedRef = useRef(onCardAdded);
+  useEffect(() => {
+    onCardAddedRef.current = onCardAdded;
+  }, [onCardAdded]);
   // Remember which storage the list came from: after switching between this phone's cards and the
   // household's, the old list isn't shown while the new one loads.
   const [snapshot, setSnapshot] = useState<{ repo: CardRepository; cards: GiftCard[] } | null>(null);
@@ -60,6 +73,7 @@ export function CardsProvider({ children, repository }: { children: ReactNode; r
     async addCard(input, id) {
       const card = createCard(input, id ?? randomUUID());
       await repo.save(card);
+      onCardAddedRef.current?.(card);
       return card;
     },
     async updateCard(id, changes) {

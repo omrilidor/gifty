@@ -246,3 +246,40 @@ describe('From Gmail review list', () => {
     await assertFails(updateDoc(itemRef(as('alice')), { status: 'new' }));
   });
 });
+
+describe('phones to notify', () => {
+  const deviceRef = (db: Firestore, uid: string) => doc(db, 'households', HOUSEHOLD, 'devices', uid);
+  const device = (over: Record<string, unknown> = {}) => ({
+    token: 'ExponentPushToken[fake-token-123]',
+    lang: 'he',
+    updatedAt: serverTimestamp(),
+    ...over,
+  });
+
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'households', HOUSEHOLD), { members: ['alice', 'bob'], createdBy: 'alice' });
+      await setDoc(deviceRef(db, 'bob'), { token: 'ExponentPushToken[bob]', lang: 'en' });
+    });
+  });
+
+  it('lets a member save and remove their own phone, and read the other one (what the app does)', async () => {
+    await assertSucceeds(setDoc(deviceRef(as('alice'), 'alice'), device()));
+    await assertSucceeds(setDoc(deviceRef(as('alice'), 'alice'), device({ lang: 'en' })));
+    await assertSucceeds(getDocs(collection(as('alice'), 'households', HOUSEHOLD, 'devices')));
+    await assertSucceeds(deleteDoc(deviceRef(as('alice'), 'alice')));
+  });
+
+  it('refuses writing the other member’s phone, or a malformed one', async () => {
+    await assertFails(setDoc(deviceRef(as('alice'), 'bob'), device()));
+    await assertFails(deleteDoc(deviceRef(as('alice'), 'bob')));
+    await assertFails(setDoc(deviceRef(as('alice'), 'alice'), device({ token: '' })));
+    await assertFails(setDoc(deviceRef(as('alice'), 'alice'), device({ lang: 'fr' })));
+    await assertFails(setDoc(deviceRef(as('alice'), 'alice'), device({ extra: 'x' })));
+  });
+
+  it('keeps phones away from outsiders', async () => {
+    await assertFails(getDoc(deviceRef(as('mallory'), 'bob')));
+    await assertFails(setDoc(deviceRef(as('mallory'), 'mallory'), device()));
+  });
+});

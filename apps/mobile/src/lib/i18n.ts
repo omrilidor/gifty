@@ -91,6 +91,11 @@ const en = {
   reminderWhenToday: 'today (last day to use it)',
   balanceUsageNote: 'Per the gift page',
   reminderChannel: 'Expiry reminders',
+  newCardChannel: 'Cards added on the other phone',
+  newCardTitle: 'New card: {brand}{amount}',
+  newCardBy: 'Added by {name}',
+  newCardOtherPhone: 'Added on the other phone',
+  newCardGmail: 'Added from Gmail',
   notFound: 'Card not found',
   settings: 'Settings',
   appLock: 'Lock Gifty',
@@ -245,6 +250,11 @@ const he: Record<StringKey, string> = {
   reminderWhenToday: 'היום (יום אחרון למימוש)',
   balanceUsageNote: 'לפי דף המתנה',
   reminderChannel: 'תזכורות תפוגה',
+  newCardChannel: 'כרטיסים שנוספו בטלפון השני',
+  newCardTitle: 'כרטיס חדש: {brand}{amount}',
+  newCardBy: 'נוסף על ידי {name}',
+  newCardOtherPhone: 'נוסף בטלפון השני',
+  newCardGmail: 'נוסף מ-Gmail',
   notFound: 'הכרטיס לא נמצא',
   settings: 'הגדרות',
   appLock: 'נעילת גיפטי',
@@ -319,7 +329,12 @@ export const lang: Lang = deviceLang();
 export const locale = lang === 'he' ? 'he-IL' : 'en-IL';
 
 export function t(key: StringKey, vars?: Record<string, string | number>): string {
-  let s = dictionaries[lang][key] ?? en[key];
+  return tIn(lang, key, vars);
+}
+
+/** In another language than this phone's: a notification written for the other phone. */
+export function tIn(language: Lang, key: StringKey, vars?: Record<string, string | number>): string {
+  let s = dictionaries[language]?.[key] ?? en[key];
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
   return s;
 }
