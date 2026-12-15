@@ -188,6 +188,27 @@ describe('layouts seen in real gift emails (synthetic copies)', () => {
     expect(r.fields.redeemUrl).toBe('https://gifts.example/u/AbC123');
   });
 
+  it('reads a discount coupon SMS: personal code, last day without a year, no amount', () => {
+    const sms =
+      'היום זה קורה!\nNike Friends & Family\nבין 14 ל־17 בדצמבר מחכים לכם 40% הנחה ב־30 סניפי Nike המשתתפים.\n\n' +
+      'הקוד האישי שלכם $$90000012345678 \nהציגו אותו בקופה למימוש ההטבה.\n\nלרשימת הסניפים >> https://sms.example/xY12\n\n' +
+      'ההטבה תקפה לקנייה אחת עד 5,000 ₪ לפני הנחה. ההטבה אינה תקפה ברכישת כרטיס מתנה.';
+    const r = parseGiftMessage(sms, { source: 'share', now, lang: 'he' });
+    expect(r.fields).toEqual({ brand: 'נייקי', code: '90000012345678', expiresOn: '2026-12-17', discount: 40 });
+  });
+
+  it('puts a date without a year in the coming months', () => {
+    expect(parseGiftMessage('Coupon code AB1234 valid until March 3', { now }).fields.expiresOn).toBe('2027-03-03');
+    expect(parseGiftMessage('קוד קופון: 55667788 בתוקף עד 31 בדצמבר', { now }).fields.expiresOn).toBe('2026-12-31');
+    // A full date elsewhere wins over a day and month alone.
+    expect(parseGiftMessage('ב-1 בדצמבר: שובר 123456 בתוקף עד 30/06/2027', { now }).fields.expiresOn).toBe('2027-06-30');
+  });
+
+  it('does not take a purchase limit as the amount', () => {
+    expect(extractAmount('בקנייה מעל 300 ₪ מקבלים שובר על סך 50 ₪')).toEqual({ amount: 50, currency: 'ILS' });
+    expect(extractAmount('valid for one purchase of up to $500')).toBeUndefined();
+  });
+
   it('cuts a plain-text link at its closing bracket', () => {
     const r = parseGiftMessage('קיבלת מתנה!\nלצפייה במתנה [https://giftcard.gogift.co.il/fake123]', { source: 'gmail', now, lang: 'he' });
     expect(r.fields.redeemUrl).toBe('https://giftcard.gogift.co.il/fake123');

@@ -16,6 +16,8 @@ export interface ParsedFields {
   /** YYYY-MM-DD */
   expiresOn?: string;
   redeemUrl?: string;
+  /** Percent off, when the text is a discount coupon ("40% הנחה") rather than money on a card. */
+  discount?: number;
 }
 
 export interface ParseResult {
@@ -75,6 +77,17 @@ export function extractUrls(text: string): string[] {
   return (text.match(URL_RE) ?? []).map((u) => u.replace(/[.,;:!?]+$/, ''));
 }
 
+/** Words before a link to a branch list or the terms, never the gift: "לרשימת הסניפים >> https://…". */
+const NOT_GIFT_LINK_BEFORE = /(?:סניפ|חנויות|תקנון|תנאי|branches|store\s+list|store\s+locator|stores|terms)[^\n]{0,15}$/i;
+
+/** Links in the text that aren't introduced as a branch list or terms. */
+function giftLinks(text: string, urls: string[]): string[] {
+  return urls.filter((u) => {
+    const i = text.indexOf(u);
+    return i < 0 || !NOT_GIFT_LINK_BEFORE.test(text.slice(Math.max(0, i - 40), i));
+  });
+}
+
 function pickRedeemUrl(urls: string[]): string | undefined {
   const scored = urls
     .filter((u) => !/unsubscribe|privacy|terms|facebook|instagram|twitter|linkedin|youtube|wa\.me/i.test(u))
@@ -99,6 +112,13 @@ function currencyOf(sym: string): string {
   return 'ILS';
 }
 
+/**
+ * A purchase limit or condition, not the card's value: "לקנייה אחת עד 5,000 ₪", "בקנייה מעל 300 ₪".
+ * "Up to" alone may still be the value ("ספר עד 99 ש"ח"), so it counts only after a purchase word.
+ */
+const SPEND_LIMIT_BEFORE =
+  /(?:(?:קנייה|קניה|רכישה|עסקה|purchase|order)[^\n]{0,15}(?:עד|up\s+to)|מעל|לפחות|מינימום|over|above|at\s+least|minimum|spend)\s*[-־]?\s*$/i;
+
 export function extractAmount(text: string): { amount: number; currency?: string } | undefined {
   const candidates: { amount: number; currency?: string; index: number }[] = [];
   const before = new RegExp(`${CUR_BEFORE}\\s?${NUM}`, 'gi');
@@ -109,7 +129,9 @@ export function extractAmount(text: string): { amount: number; currency?: string
   for (const m of text.matchAll(after)) {
     candidates.push({ amount: toNumber(m[1], m[2]), currency: currencyOf(m[3]), index: m.index ?? 0 });
   }
-  const valid = candidates.filter((c) => c.amount > 0 && c.amount < 100000);
+  const valid = candidates.filter(
+    (c) => c.amount > 0 && c.amount < 100000 && !SPEND_LIMIT_BEFORE.test(text.slice(Math.max(0, c.index - 30), c.index)),
+  );
   if (!valid.length) {
     // No currency anywhere: accept a number right after an amount word.
     const m = new RegExp(`${AMOUNT_LABEL}${NUM}(?![\\d./-])`, 'i').exec(text);
@@ -145,6 +167,13 @@ export function extractBalance(text: string): number | undefined {
   return undefined;
 }
 
+/** A discount coupon's percent: "40% הנחה", "הנחה של 40%", "40% off". */
+export function extractDiscount(text: string): number | undefined {
+  const m = /(?<![\d.])(\d{1,2})\s?%\s*(?:הנחה|off|discount)|(?:הנחה\s+של|discount\s+of)\s*(\d{1,2})\s?%/i.exec(text);
+  const pct = m ? Number(m[1] ?? m[2]) : undefined;
+  return pct && pct > 0 && pct < 100 ? pct : undefined;
+}
+
 function toNumber(intPart: string, frac?: string): number {
   return Number(intPart.replace(/,/g, '') + (frac ? `.${frac}` : ''));
 }
@@ -176,6 +205,9 @@ const DATE_RE = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b|\b(\d{1,2})[./-](\d{1,2})[./-](
 const DAY_MONTH_YEAR_RE = new RegExp(String.raw`(?<!\d)(\d{1,2})\s*[בל]?[-־]?\s*${MONTH_WORD}\.?,?\s+(\d{4})`, 'gi');
 /** "December 31, 2026". */
 const MONTH_DAY_YEAR_RE = new RegExp(String.raw`${MONTH_WORD}\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})`, 'gi');
+/** The same without a year: "17 בדצמבר", "December 17". */
+const DAY_MONTH_RE = new RegExp(String.raw`(?<!\d)(\d{1,2})\s*[בל]?[-־]?\s*${MONTH_WORD}(?![a-z֐-׿])`, 'gi');
+const MONTH_DAY_RE = new RegExp(String.raw`(?<![a-z])${MONTH_WORD}\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?![\d:])`, 'gi');
 
 interface FoundDate {
   iso: string;
@@ -205,7 +237,26 @@ export function extractDates(text: string, now: Date): FoundDate[] {
     const month = monthNumber(m[1]);
     if (month) push(makeDate(Number(m[3]), month, Number(m[2])), m.index ?? 0);
   }
+  // "בין 14 ל־17 בדצמבר" (short offers often skip the year): only when no date has one.
+  if (!found.length) {
+    for (const m of text.matchAll(DAY_MONTH_RE)) {
+      const month = monthNumber(m[2]);
+      if (month) push(nearestYear(month, Number(m[1]), now), m.index ?? 0);
+    }
+    for (const m of text.matchAll(MONTH_DAY_RE)) {
+      const month = monthNumber(m[1]);
+      if (month) push(nearestYear(month, Number(m[2]), now), m.index ?? 0);
+    }
+  }
   return found.sort((a, b) => a.index - b.index);
+}
+
+/** A day and month with no year: this year, unless that was long ago (then it's next year's). */
+function nearestYear(month: number, day: number, now: Date): Date | undefined {
+  const thisYear = makeDate(now.getFullYear(), month, day);
+  if (!thisYear) return undefined;
+  const longAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
+  return thisYear < longAgo ? makeDate(now.getFullYear() + 1, month, day) : thisYear;
 }
 
 /** Deadlines that aren't the card's expiry: "you can change your choice until 15/05/22". */
@@ -254,10 +305,16 @@ function extractExpiry(text: string, lower: string, now: Date): { iso: string; l
 
 // ---------- code / PIN ----------
 
-/** Filler words allowed between a label and the code: "הקוד שלך הוא: 1234", "your code is 1234". */
-const FILLER = String.raw`(?:(?:שלך|שלכם|שלכן|הוא|היא|הינו|הנו|הינה|is|for)[\s:：\-–]*)*`;
-/** A token that looks like a gift card code: 4+ alphanumerics, optionally in groups. */
-const CODE_TOKEN = new RegExp(String.raw`^[\s:：#\-–—.]*${FILLER}([A-Z0-9](?:[A-Z0-9]|[- ](?=[A-Z0-9])){3,39})`, 'i');
+/**
+ * Filler words allowed between a label and the code: "הקוד שלך הוא: 1234", "your code is 1234",
+ * "הקוד האישי שלכם 1234", "קוד ההטבה האישי: 1234".
+ */
+const FILLER = String.raw`(?:(?:שלך|שלכם|שלכן|הוא|היא|הינו|הנו|הינה|האישי|אישי|ההטבה|הקופון|is|for|personal)[\s:：\-–]*)*`;
+/**
+ * A token that looks like a gift card code: 4+ alphanumerics, optionally in groups. Marks some
+ * senders put in front of the code ("$$61230011…") aren't part of it.
+ */
+const CODE_TOKEN = new RegExp(String.raw`^[\s:：#\-–—.]*${FILLER}[$*]*([A-Z0-9](?:[A-Z0-9]|[- ](?=[A-Z0-9])){3,39})`, 'i');
 
 function looksLikeCode(token: string): boolean {
   const compact = token.replace(/[- ]/g, '');
@@ -311,12 +368,15 @@ const NAME_STOP = new Set([
 ]);
 /** Phrases that are not a store: "לשימוש באתר", "תו קנייה לכל הרשתות". */
 const NOT_A_NAME = /^(?:ה?אתר|ה?אפליקציה|כל|ה?רשת|ה?רשתות|ה?חנות|ה?חנויות|ה?קופה|שימוש|מימוש|קנייה|רכישה|מתנה|you|your|use|online|store|stores)$/i;
+/** "רכישת כרטיס מתנה", "קניית מוצרים": an action, not a store. */
+const NOT_A_NAME_START = /^(?:ה?רכישת|ה?קניית|ה?רכישה|ה?קנייה|ה?כרטיס|ה?שובר|ה?מתנה|ה?הנחה|ה?מוצרי?)(?:\s|$)/;
 
 const SINGLE_CUES = [
   // "השובר שלך בצומת ספרים" (how gift pages label the store)
   String.raw`(?:השובר|הכרטיס|המתנה|הזיכוי)\s+(?:שלך|שלכם|שלכן)\s+ב[-־]?\s*`,
   String.raw`(?:כרטיס\s+מתנה|כרטיס\s+שי|שובר\s+מתנה|שובר|תו\s+קנייה|תו\s+שי|גיפט\s*קארד)\s+(?:ל|של|ב)[-־]?`,
-  String.raw`(?:לשימוש|למימוש|לממש|להשתמש|לרכישה|לרכישות|תקף|תקפה|ניתן\s+לממש|ניתן\s+להשתמש)\s+ב(?:רשת|חנות|סניפי)?\s*[-־]?`,
+  // Not "ההטבה אינה תקפה ברכישת כרטיס מתנה" (where it can't be used).
+  String.raw`(?<!(?:אינה|אינו|אינם|לא|not)\s+)(?:לשימוש|למימוש|לממש|להשתמש|לרכישה|לרכישות|תקף|תקפה|ניתן\s+לממש|ניתן\s+להשתמש)\s+ב(?:רשת|חנות|סניפי)?\s*[-־]?`,
   String.raw`(?:valid|redeemable|usable|to\s+use|use\s+it)\s+at\s+`,
   String.raw`(?:gift\s+card|voucher|e-?gift)\s+(?:for|to|at)\s+`,
   // "שובר לספר מתנה ברשת צומת ספרים"
@@ -334,7 +394,7 @@ function cleanName(raw: string): string | undefined {
     if (words.length === 3 || bare !== w) break; // punctuation ends the name
   }
   const name = words.join(' ').replace(/^[-־]/, '').trim();
-  if (name.length < 2 || NOT_A_NAME.test(name)) return undefined;
+  if (name.length < 2 || NOT_A_NAME.test(name) || NOT_A_NAME_START.test(name)) return undefined;
   return name;
 }
 
@@ -385,7 +445,8 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
   const pin = extractPin(textNoUrls, lowerNoUrls);
   let code = extractLabelled(textNoUrls, lowerNoUrls, CODE_LABELS, 40);
   if (code && pin && code.replace(/\D/g, '') === pin) code = undefined;
-  const redeemUrl = pickRedeemUrl(urls);
+  const redeemUrl = pickRedeemUrl(giftLinks(text, urls));
+  const discount = extractDiscount(textNoUrls);
 
   // A store named in a phrase ("לפוקס") beats one merely mentioned; other known chains become places.
   let brand: string | undefined = phrase.brand ?? brandVendors[0];
@@ -414,6 +475,7 @@ export function parseGiftMessage(text: string, options: ParseOptions = {}): Pars
     currency: amount?.currency,
     expiresOn: expiry?.iso,
     redeemUrl,
+    discount,
   };
   for (const k of Object.keys(fields) as (keyof ParsedFields)[]) {
     if (fields[k] === undefined) delete fields[k];

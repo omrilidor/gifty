@@ -62,6 +62,8 @@ function mergeFields(prev: FormState, f: ParsedFields): FormState {
     expiresOn: f.expiresOn ?? prev.expiresOn,
     redeemUrl: f.redeemUrl ?? prev.redeemUrl,
     barcodeFormat: prev.barcodeFormat === 'none' && f.code ? 'code128' : prev.barcodeFormat,
+    // A discount coupon has no amount; the note says what it gives.
+    notes: prev.notes || (f.discount ? t('discountNote', { pct: f.discount }) : ''),
   };
 }
 
@@ -135,8 +137,9 @@ export function CardForm({
     } else if (!url) {
       setPasteNote(t('pasteNothing'));
     }
-    // The message's link usually has the full details; read it too.
-    if (url) readLink(url);
+    // The message's link usually has the full details; read it too, unless the text already gave
+    // the code (then the link is more likely a branch list or the terms).
+    if (url && !f.code) readLink(url);
   }
 
   function readLink(url: string) {

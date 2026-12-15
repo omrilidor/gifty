@@ -90,11 +90,16 @@ When you get a gift card by email, WhatsApp or text message:
 1. In that message, **copy** the text, or just the link. (Press and hold → **Copy**.)
 2. In Gifty, tap **+**, then **Paste from clipboard** (**הדבקה מהלוח**).
 3. Gifty fills in what it finds: the store, amount, code and expiry date.
-4. **If the message has a link**, Gifty also opens the link by itself in the background and reads
-   the gift details from it. This takes a few seconds ("Reading the link…").
+4. **If the message has a link but no code**, Gifty also opens the link by itself in the background
+   and reads the gift details from it. This takes a few seconds ("Reading the link…").
 5. **Check every field**. Gifty can get things wrong. Then tap **Save** (**שמירה**).
 
 You can also paste the text into the box yourself and tap **Fill in** (**מילוי**).
+
+**Discount coupons** (a personal code for, say, 40% off at a store's branches) work the same way:
+paste the message, and Gifty fills in the store, the code and the last day, and writes the
+discount in the notes. They have no amount. Gifty adds coupons only when you paste them; the Gmail
+import skips them.
 
 ### By hand
 

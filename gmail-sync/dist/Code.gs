@@ -115,6 +115,8 @@ var GiftyGmail = (() => {
     brand("Golf", ["golf", "גולף"], ["golf-il.co.il"]),
     brand("Renuar", ["renuar", "רנואר"], ["renuar.co.il"]),
     brand("Zara", ["zara", "זארה"], ["zara.com"]),
+    // No domain: the Gmail search would then fetch every Nike promotion just to skip it.
+    brand("Nike", ["nike", "נייקי"]),
     brand("H&M", ["h&m", "אייץ אנד אם", "אייץ׳ אנד אם"], ["hm.com"], "H&M"),
     brand("Terminal X", ["terminal x", "terminalx", "טרמינל איקס", "טרמינל x"], ["terminalx.com"]),
     brand("Adika", ["adika", "עדיקה"], ["adikastyle.com"]),
@@ -291,6 +293,13 @@ var GiftyGmail = (() => {
     var _a;
     return ((_a = text.match(URL_RE)) != null ? _a : []).map((u) => u.replace(/[.,;:!?]+$/, ""));
   }
+  var NOT_GIFT_LINK_BEFORE = /(?:סניפ|חנויות|תקנון|תנאי|branches|store\s+list|store\s+locator|stores|terms)[^\n]{0,15}$/i;
+  function giftLinks(text, urls) {
+    return urls.filter((u) => {
+      const i = text.indexOf(u);
+      return i < 0 || !NOT_GIFT_LINK_BEFORE.test(text.slice(Math.max(0, i - 40), i));
+    });
+  }
   function pickRedeemUrl(urls) {
     var _a;
     const scored = urls.filter((u) => !/unsubscribe|privacy|terms|facebook|instagram|twitter|linkedin|youtube|wa\.me/i.test(u)).map((u) => ({ u, s: /gift|voucher|redeem|coupon|card|claim|buyme|שובר/i.test(u) ? 2 : 1 }));
@@ -310,6 +319,7 @@ var GiftyGmail = (() => {
     if (s === "£" || s === "gbp") return "GBP";
     return "ILS";
   }
+  var SPEND_LIMIT_BEFORE = /(?:(?:קנייה|קניה|רכישה|עסקה|purchase|order)[^\n]{0,15}(?:עד|up\s+to)|מעל|לפחות|מינימום|over|above|at\s+least|minimum|spend)\s*[-־]?\s*$/i;
   function extractAmount(text) {
     var _a, _b;
     const candidates = [];
@@ -321,7 +331,9 @@ var GiftyGmail = (() => {
     for (const m of text.matchAll(after)) {
       candidates.push({ amount: toNumber(m[1], m[2]), currency: currencyOf(m[3]), index: (_b = m.index) != null ? _b : 0 });
     }
-    const valid = candidates.filter((c) => c.amount > 0 && c.amount < 1e5);
+    const valid = candidates.filter(
+      (c) => c.amount > 0 && c.amount < 1e5 && !SPEND_LIMIT_BEFORE.test(text.slice(Math.max(0, c.index - 30), c.index))
+    );
     if (!valid.length) {
       const m = new RegExp(`${AMOUNT_LABEL}${NUM}(?![\\d./-])`, "i").exec(text);
       if (m) {
@@ -334,6 +346,12 @@ var GiftyGmail = (() => {
     return { amount: valid[0].amount, currency: valid[0].currency };
   }
   var BALANCE_LABEL = String.raw`(?:יתרה(?:\s+(?:לניצול|לשימוש|נוכחית|עדכנית|בכרטיס|בשובר))?|(?:current\s+|remaining\s+|available\s+)?balance)\s*[:：]?\s*`;
+  function extractDiscount(text) {
+    var _a;
+    const m = /(?<![\d.])(\d{1,2})\s?%\s*(?:הנחה|off|discount)|(?:הנחה\s+של|discount\s+of)\s*(\d{1,2})\s?%/i.exec(text);
+    const pct = m ? Number((_a = m[1]) != null ? _a : m[2]) : void 0;
+    return pct && pct > 0 && pct < 100 ? pct : void 0;
+  }
   function toNumber(intPart, frac) {
     return Number(intPart.replace(/,/g, "") + (frac ? `.${frac}` : ""));
   }
@@ -359,8 +377,10 @@ var GiftyGmail = (() => {
   var DATE_RE = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b|\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/g;
   var DAY_MONTH_YEAR_RE = new RegExp(String.raw`(?<!\d)(\d{1,2})\s*[בל]?[-־]?\s*${MONTH_WORD}\.?,?\s+(\d{4})`, "gi");
   var MONTH_DAY_YEAR_RE = new RegExp(String.raw`${MONTH_WORD}\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})`, "gi");
+  var DAY_MONTH_RE = new RegExp(String.raw`(?<!\d)(\d{1,2})\s*[בל]?[-־]?\s*${MONTH_WORD}(?![a-z֐-׿])`, "gi");
+  var MONTH_DAY_RE = new RegExp(String.raw`(?<![a-z])${MONTH_WORD}\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?![\d:])`, "gi");
   function extractDates(text, now) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e, _f;
     const found = [];
     const push = (date, index) => {
       if (date && !found.some((f) => f.index === index)) found.push({ iso: toISODate(date), index });
@@ -382,7 +402,23 @@ var GiftyGmail = (() => {
       const month = monthNumber(m[1]);
       if (month) push(makeDate(Number(m[3]), month, Number(m[2])), (_d = m.index) != null ? _d : 0);
     }
+    if (!found.length) {
+      for (const m of text.matchAll(DAY_MONTH_RE)) {
+        const month = monthNumber(m[2]);
+        if (month) push(nearestYear(month, Number(m[1]), now), (_e = m.index) != null ? _e : 0);
+      }
+      for (const m of text.matchAll(MONTH_DAY_RE)) {
+        const month = monthNumber(m[1]);
+        if (month) push(nearestYear(month, Number(m[2]), now), (_f = m.index) != null ? _f : 0);
+      }
+    }
     return found.sort((a, b) => a.index - b.index);
+  }
+  function nearestYear(month, day, now) {
+    const thisYear = makeDate(now.getFullYear(), month, day);
+    if (!thisYear) return void 0;
+    const longAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
+    return thisYear < longAgo ? makeDate(now.getFullYear() + 1, month, day) : thisYear;
   }
   var NOT_EXPIRY_BEFORE = /(לשנות|לבחור|בחירת|בחירתך|להזמין|change|choose|order)[^\n]{0,30}$/i;
   var HEADER_LINE = /^\s*(date|sent|on .+ wrote|תאריך|נשלח|בתאריך)\b|wrote:|כתב\/ה:|^\s*(sun|mon|tue|wed|thu|fri|sat)[a-z]*,/i;
@@ -418,8 +454,8 @@ var GiftyGmail = (() => {
     const latest = candidates.reduce((a, b) => a.iso > b.iso ? a : b);
     return { iso: latest.iso, labelled: false };
   }
-  var FILLER = String.raw`(?:(?:שלך|שלכם|שלכן|הוא|היא|הינו|הנו|הינה|is|for)[\s:：\-–]*)*`;
-  var CODE_TOKEN = new RegExp(String.raw`^[\s:：#\-–—.]*${FILLER}([A-Z0-9](?:[A-Z0-9]|[- ](?=[A-Z0-9])){3,39})`, "i");
+  var FILLER = String.raw`(?:(?:שלך|שלכם|שלכן|הוא|היא|הינו|הנו|הינה|האישי|אישי|ההטבה|הקופון|is|for|personal)[\s:：\-–]*)*`;
+  var CODE_TOKEN = new RegExp(String.raw`^[\s:：#\-–—.]*${FILLER}[$*]*([A-Z0-9](?:[A-Z0-9]|[- ](?=[A-Z0-9])){3,39})`, "i");
   function looksLikeCode(token) {
     const compact = token.replace(/[- ]/g, "");
     if (compact.length < 4) return false;
@@ -503,11 +539,13 @@ var GiftyGmail = (() => {
     "pin"
   ]);
   var NOT_A_NAME = /^(?:ה?אתר|ה?אפליקציה|כל|ה?רשת|ה?רשתות|ה?חנות|ה?חנויות|ה?קופה|שימוש|מימוש|קנייה|רכישה|מתנה|you|your|use|online|store|stores)$/i;
+  var NOT_A_NAME_START = /^(?:ה?רכישת|ה?קניית|ה?רכישה|ה?קנייה|ה?כרטיס|ה?שובר|ה?מתנה|ה?הנחה|ה?מוצרי?)(?:\s|$)/;
   var SINGLE_CUES = [
     // "השובר שלך בצומת ספרים" (how gift pages label the store)
     String.raw`(?:השובר|הכרטיס|המתנה|הזיכוי)\s+(?:שלך|שלכם|שלכן)\s+ב[-־]?\s*`,
     String.raw`(?:כרטיס\s+מתנה|כרטיס\s+שי|שובר\s+מתנה|שובר|תו\s+קנייה|תו\s+שי|גיפט\s*קארד)\s+(?:ל|של|ב)[-־]?`,
-    String.raw`(?:לשימוש|למימוש|לממש|להשתמש|לרכישה|לרכישות|תקף|תקפה|ניתן\s+לממש|ניתן\s+להשתמש)\s+ב(?:רשת|חנות|סניפי)?\s*[-־]?`,
+    // Not "ההטבה אינה תקפה ברכישת כרטיס מתנה" (where it can't be used).
+    String.raw`(?<!(?:אינה|אינו|אינם|לא|not)\s+)(?:לשימוש|למימוש|לממש|להשתמש|לרכישה|לרכישות|תקף|תקפה|ניתן\s+לממש|ניתן\s+להשתמש)\s+ב(?:רשת|חנות|סניפי)?\s*[-־]?`,
     String.raw`(?:valid|redeemable|usable|to\s+use|use\s+it)\s+at\s+`,
     String.raw`(?:gift\s+card|voucher|e-?gift)\s+(?:for|to|at)\s+`,
     // "שובר לספר מתנה ברשת צומת ספרים"
@@ -523,7 +561,7 @@ var GiftyGmail = (() => {
       if (words.length === 3 || bare !== w) break;
     }
     const name = words.join(" ").replace(/^[-־]/, "").trim();
-    if (name.length < 2 || NOT_A_NAME.test(name)) return void 0;
+    if (name.length < 2 || NOT_A_NAME.test(name) || NOT_A_NAME_START.test(name)) return void 0;
     return name;
   }
   function canonical(name, lang) {
@@ -565,7 +603,8 @@ var GiftyGmail = (() => {
     const pin = extractPin(textNoUrls, lowerNoUrls);
     let code = extractLabelled(textNoUrls, lowerNoUrls, CODE_LABELS, 40);
     if (code && pin && code.replace(/\D/g, "") === pin) code = void 0;
-    const redeemUrl = pickRedeemUrl(urls);
+    const redeemUrl = pickRedeemUrl(giftLinks(text, urls));
+    const discount = extractDiscount(textNoUrls);
     let brand2 = (_d = phrase.brand) != null ? _d : brandVendors[0];
     if (brand2 && brand2 === issuerName) brand2 = void 0;
     const places = [...phrase.places, ...brandVendors].filter(
@@ -589,7 +628,8 @@ var GiftyGmail = (() => {
       amount: amount == null ? void 0 : amount.amount,
       currency: amount == null ? void 0 : amount.currency,
       expiresOn: expiry == null ? void 0 : expiry.iso,
-      redeemUrl
+      redeemUrl,
+      discount
     };
     for (const k of Object.keys(fields)) {
       if (fields[k] === void 0) delete fields[k];
@@ -691,6 +731,7 @@ var GiftyGmail = (() => {
     const parsed = parseGiftMessage(all, { source: "gmail", lang: (_a = opts.lang) != null ? _a : "he", now: opts.now });
     if (!looksLikeReceivedGift(`${subject}
 ${body}`, !!parsed.fields.code)) return null;
+    if (parsed.fields.discount !== void 0 && parsed.fields.amount === void 0) return null;
     if (!parsed.isGiftCard && !parsed.fields.code && !parsed.fields.redeemUrl) return null;
     const fields = { ...parsed.fields };
     if (fields.expiresOn && fields.expiresOn < opts.today) return null;
